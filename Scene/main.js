@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
 
 const MODEL_URL = './models/motor_L3T.glb';
 const META_URL = './models/motor_L3T.json';
@@ -16,7 +17,7 @@ const PIEZAS = [
   ['Valvula_Adm', 0x3d8bfd, 'Válvula de admisión', 'Deja entrar el aire al cilindro durante la carrera de admisión.'],
   ['Valvula_Esc', 0xf0554a, 'Válvula de escape', 'Deja salir los gases quemados durante la carrera de escape.'],
   ['Resortes', null, 'Resortes y guías de válvula', 'Cierran las válvulas cuando la leva deja de empujar.'],
-  ['Eje_Balanceo', 0xa678e8, 'Eje de balanceo', 'Gira en sentido contrario al cigüeñal para compensar el cabeceo propio de un motor de 3 cilindros.'],
+  ['Eje_Balanceo', 0xa678e8, 'Eje de balanceo', 'Compensa el cabeceo propio de un motor de 3 cilindros. GM confirma un eje único dentro del bloque; su posición y sentido de giro aquí son representativos.'],
   ['Cadena', 0xf2d13c, 'Cadena de distribución', 'Sincroniza el cigüeñal con los árboles de levas (relación 2:1). Incluye guías y tensor.'],
   ['Captacion_Aceite', 0xc98a3a, 'Captación de aceite', 'Toma el aceite del cárter y lo lleva a la bomba.'],
   ['Bloque', null, 'Bloque', 'Aluminio. Aloja cilindros, cigüeñal y eje de balanceo.'],
@@ -46,7 +47,7 @@ const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.0;
+renderer.toneMappingExposure = 0.9;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.localClippingEnabled = true;
@@ -55,25 +56,38 @@ document.body.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 const pmrem = new THREE.PMREMGenerator(renderer);
 scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.03).texture;
-scene.environmentIntensity = 0.75;
+scene.environmentIntensity = 0.45;
 
 const camera = new THREE.PerspectiveCamera(36, window.innerWidth / window.innerHeight, 0.01, 50);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.minDistance = 0.25;
-controls.maxDistance = 4;
+controls.maxDistance = 6;
 
-const key = new THREE.DirectionalLight(0xfff2e0, 2.6);
+// Estudio oscuro de tres paneles, escalado al motor (~0.5 m). Cada luz tiene una tarea:
+// key = forma y brillos, fill = abrir sombras, rim = separar la silueta, contact = sombra de apoyo.
+RectAreaLightUniformsLib.init();
+const SUBJECT = new THREE.Vector3(0, 0.12, 0);
+const PANELS = [
+  { color: 0xfff4e6, intensity: 9, w: 0.7, h: 1.0, elev: 38, azim: 322, dist: 1.3 },   // key
+  { color: 0xdfe8ff, intensity: 5, w: 1.1, h: 0.7, elev: 12, azim: 55, dist: 1.4 },     // fill
+  { color: 0xffffff, intensity: 14, w: 0.3, h: 1.0, elev: 28, azim: 175, dist: 1.3 },   // rim
+];
+for (const p of PANELS) {
+  const light = new THREE.RectAreaLight(p.color, p.intensity, p.w, p.h);
+  light.position.setFromSphericalCoords(p.dist, THREE.MathUtils.degToRad(90 - p.elev),
+    THREE.MathUtils.degToRad(p.azim)).add(SUBJECT);
+  light.lookAt(SUBJECT);
+  scene.add(light);
+}
+const key = new THREE.DirectionalLight(0xfff2e0, 1.3);
 key.position.set(-0.9, 1.6, 1.3);
 key.castShadow = true;
 key.shadow.mapSize.set(2048, 2048);
-Object.assign(key.shadow.camera, { left: -0.6, right: 0.6, top: 0.6, bottom: -0.6, near: 0.1, far: 5 });
-key.shadow.bias = -0.0004;
-key.shadow.normalBias = 0.002;
+Object.assign(key.shadow.camera, { left: -0.55, right: 0.55, top: 0.55, bottom: -0.55, near: 0.5, far: 4 });
+key.shadow.bias = -0.0003;
+key.shadow.normalBias = 0.0015;
 scene.add(key);
-const rim = new THREE.DirectionalLight(0x9ec4ff, 1.2);
-rim.position.set(1.2, 0.8, -1.5);
-scene.add(rim);
 
 const floor = new THREE.Mesh(new THREE.CircleGeometry(1.2, 64), new THREE.ShadowMaterial({ opacity: 0.45 }));
 floor.rotation.x = -Math.PI / 2;
@@ -97,10 +111,56 @@ let rotor = null;
 let meta = null;
 const flashes = [];
 
+// Variacion de superficie por material: [frecuencia 1/m, relieve m, variacion de rugosidad]
+const SUPERFICIE = {
+  aluminio: [520, 0.00004, 0.14],
+  aluminio_oscuro: [520, 0.00005, 0.14],
+  fundicion: [380, 0.00014, 0.22],
+  inox_escape: [45, 0.0, 0.30],
+  plastico_negro: [1400, 0.00004, 0.16],
+  acero: [260, 0.0, 0.14],
+  goma: [900, 0.00005, 0.10],
+};
+
+function addSuperficie(m, name) {
+  const cfg = SUPERFICIE[name];
+  if (!cfg) return;
+  const [freq, bump, rough] = cfg.map((v) => v.toFixed(6));
+  m.customProgramCacheKey = () => `sup-${name}`;
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vObjPos;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvObjPos = position;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+varying vec3 vObjPos;
+float supHash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float supNoise(vec3 x) {
+  vec3 i = floor(x); vec3 f = fract(x); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(supHash(i), supHash(i + vec3(1,0,0)), f.x), mix(supHash(i + vec3(0,1,0)), supHash(i + vec3(1,1,0)), f.x), f.y),
+             mix(mix(supHash(i + vec3(0,0,1)), supHash(i + vec3(1,0,1)), f.x), mix(supHash(i + vec3(0,1,1)), supHash(i + vec3(1,1,1)), f.x), f.y), f.z);
+}
+float supFbm(vec3 p) { return 0.6 * supNoise(p) + 0.3 * supNoise(p * 2.03) + 0.1 * supNoise(p * 4.01); }`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+float supH = supFbm(vObjPos * ${freq});
+float supL = supFbm(vObjPos * ${freq} * 0.07);
+roughnessFactor = clamp(roughnessFactor + (supH - 0.5) * ${rough} + (supL - 0.5) * ${rough}, 0.05, 1.0);`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+if (${bump} > 0.0) {
+  vec3 sX = dFdx(-vViewPosition); vec3 sY = dFdy(-vViewPosition);
+  vec3 r1 = cross(sY, normal); vec3 r2 = cross(normal, sX);
+  float det = dot(sX, r1);
+  vec3 g = sign(det) * (dFdx(supH) * r1 + dFdy(supH) * r2) * ${bump};
+  normal = normalize(abs(det) * normal - g);
+}`);
+  };
+}
+
 function matFor(grupo, base, color) {
   const k = `${grupo}|${base.uuid}|${color ?? ''}`;
   if (!matCache.has(k)) {
     const m = base.clone();
+    addSuperficie(m, base.name);
     if (color != null) {
       m.color.setHex(color);
       m.metalness = Math.min(m.metalness, 0.35);
@@ -181,10 +241,11 @@ Promise.all([loader.loadAsync(MODEL_URL), fetch(META_URL).then((r) => r.json())]
   const size = box.getSize(new THREE.Vector3());
   const center = box.getCenter(new THREE.Vector3());
   floor.position.y = grid.position.y = box.min.y - 0.015;
-  controls.target.copy(center);
-  const dist = Math.max(size.x, size.y, size.z) * 2.0;
-  camera.position.copy(center).add(new THREE.Vector3(-0.8, 0.42, 1).normalize().multiplyScalar(dist));
-  controls.update();
+  SUBJECT.copy(center);
+  fitRadius = box.getBoundingSphere(new THREE.Sphere()).radius;
+  viewDist = fitDist();
+  setVista3D('inicio', true);
+  addEscala(box);
 
   // destello de combustion en cada camara
   for (const x of meta.cil_x) {
@@ -221,11 +282,68 @@ Promise.all([loader.loadAsync(MODEL_URL), fetch(META_URL).then((r) => r.json())]
   console.error(err);
 });
 
+// --- Camara --------------------------------------------------------------------
+const VISTAS3D = {
+  inicio: [-0.8, 0.42, 1],
+  admision: [0, 0.25, 1],
+  escape: [0.15, 0.3, -1],
+  distribucion: [-1, 0.2, 0.25],
+  volante: [1, 0.2, 0.2],
+  superior: [0, 1, 0.02],
+};
+let viewDist = 1;
+let fitRadius = 0.4;
+// Distancia a la que la esfera envolvente entra en el lado mas angosto de la pantalla
+function fitDist() {
+  const v = THREE.MathUtils.degToRad(camera.fov) / 2;
+  const h = Math.atan(Math.tan(v) * camera.aspect);
+  return (fitRadius * 0.9) / Math.sin(Math.min(v, h));
+}
+let camGoal = null;
+function setVista3D(nombre, inmediato = false) {
+  const goal = SUBJECT.clone().add(new THREE.Vector3(...VISTAS3D[nombre]).normalize().multiplyScalar(viewDist));
+  if (inmediato) {
+    controls.target.copy(SUBJECT);
+    camera.position.copy(goal);
+    controls.update();
+  } else {
+    camGoal = goal;
+  }
+}
+
+// Barra de escala de 100 mm sobre el piso
+function addEscala(box) {
+  const y = box.min.y - 0.013;
+  const x0 = box.max.x + 0.03;
+  const z = box.max.z - 0.02;
+  const mat = new THREE.MeshBasicMaterial({ color: 0xcfd6de });
+  const bar = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.003, 0.008), mat);
+  bar.position.set(x0 + 0.05, y, z);
+  scene.add(bar);
+  for (const dx of [0, 0.05, 0.1]) {
+    const tick = new THREE.Mesh(new THREE.BoxGeometry(0.003, 0.003, 0.024), mat);
+    tick.position.set(x0 + dx, y, z);
+    scene.add(tick);
+  }
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 64;
+  const g = c.getContext('2d');
+  g.fillStyle = '#cfd6de';
+  g.font = '500 40px system-ui, sans-serif';
+  g.textAlign = 'center';
+  g.fillText('100 mm', 128, 46);
+  const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c) }));
+  label.scale.set(0.12, 0.03, 1);
+  label.position.set(x0 + 0.05, y + 0.034, z);
+  scene.add(label);
+}
+
 // --- Ciclo de 4 tiempos ---------------------------------------------------------
 function updateCiclo() {
   if (!mixer || !meta) return;
   const deg = ((mixer.time % clipDuration) / clipDuration) * meta.grados_por_clip;
   $('ang').textContent = Math.round(deg);
+  if (!scrubbing) $('angSl').value = deg;
   meta.orden_encendido.forEach((cil, k) => {
     const rel = (deg - k * 240 + 720) % 720;
     const [nombre, color] = FASES[Math.floor(rel / 180)];
@@ -243,6 +361,13 @@ function updateCiclo() {
 }
 
 // --- UI -------------------------------------------------------------------------
+function setMenu(open) {
+  document.body.classList.toggle('menu-abierto', open);
+  $('menuBtn').setAttribute('aria-expanded', String(open));
+}
+$('menuBtn').addEventListener('click', () => setMenu(!document.body.classList.contains('menu-abierto')));
+setMenu(window.innerWidth > 720);
+
 $('vista').addEventListener('click', (e) => {
   if (!e.target.dataset.v) return;
   vista = e.target.dataset.v;
@@ -252,10 +377,25 @@ $('corte').addEventListener('input', (e) => { clipPlane.constant = Number(e.targ
 $('aux').addEventListener('change', applyAux);
 $('col').addEventListener('change', applyColores);
 $('rpm').addEventListener('input', applyRpm);
-$('pausa').addEventListener('click', () => {
-  paused = !paused;
+function setPaused(v) {
+  paused = v;
   $('pausa').textContent = paused ? 'Reanudar' : 'Pausar';
+}
+$('pausa').addEventListener('click', () => setPaused(!paused));
+let scrubbing = false;
+$('angSl').addEventListener('input', (e) => {
+  if (!mixer) return;
+  scrubbing = true;
+  setPaused(true);
+  const ts = mixer.timeScale;
+  mixer.timeScale = 1;
+  mixer.setTime((Number(e.target.value) / meta.grados_por_clip) * clipDuration);
+  mixer.timeScale = ts;
 });
+$('angSl').addEventListener('change', () => { scrubbing = false; });
+$('vistas3d').addEventListener('click', (e) => { if (e.target.dataset.c) setVista3D(e.target.dataset.c); });
+controls.addEventListener('start', () => { camGoal = null; });
+if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) setPaused(true);
 
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
@@ -277,7 +417,10 @@ function setPointer(e) {
   pointer.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
 }
 renderer.domElement.addEventListener('pointermove', (e) => { setPointer(e); pointerDirty = true; });
-renderer.domElement.addEventListener('pointerdown', (e) => { downAt = [e.clientX, e.clientY]; });
+renderer.domElement.addEventListener('pointerdown', (e) => {
+  downAt = [e.clientX, e.clientY];
+  if (window.innerWidth <= 720) setMenu(false);
+});
 renderer.domElement.addEventListener('pointerup', (e) => {
   if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 4) return;
   setPointer(e);
@@ -294,6 +437,11 @@ window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
+  const prev = viewDist;
+  viewDist = fitDist();
+  camGoal = null;
+  const off = camera.position.clone().sub(controls.target).multiplyScalar(viewDist / prev);
+  camera.position.copy(controls.target).add(off);
 });
 
 const clock = new THREE.Clock();
@@ -310,6 +458,11 @@ renderer.setAnimationLoop(() => {
     const info = hit && piezaDe(hit.object.userData.parte);
     $('pieza').textContent = info ? info[2] : 'Clic en una pieza para ver su función';
     renderer.domElement.style.cursor = info ? 'pointer' : 'grab';
+  }
+  if (camGoal) {
+    camera.position.lerp(camGoal, 1 - Math.exp(-dt * 6));
+    controls.target.lerp(SUBJECT, 1 - Math.exp(-dt * 6));
+    if (camera.position.distanceTo(camGoal) < 0.002) camGoal = null;
   }
   controls.update();
   renderer.render(scene, camera);

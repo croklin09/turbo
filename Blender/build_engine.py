@@ -362,7 +362,7 @@ p.box((HALF - 0.0045, 0, 0.133), (0.009, 0.150, 0.024), "aluminio")
 for k in range(8):
     a = math.radians(-20 + 220 * k / 7)
     p.bolt((HALF, 0.122 * math.cos(a), 0.020 + 0.118 * math.sin(a)), UPX, r=0.006, h=0.005)
-block = p.build()
+block = p.build(bevel=0.0015)
 
 # --- Carter (bandeja) -------------------------------------------------------------
 p = Part("Carter", "carcasa")
@@ -377,7 +377,7 @@ for k in range(7):
     for sy in (-1, 1):
         p.bolt((-0.126 + 0.042 * k, sy * 0.091, -0.064), -UPZ, h=0.005)
 p.bolt((0.080, 0.0, -0.150), -UPZ, r=0.009, h=0.008)                                   # tapon de drenaje
-p.build()
+p.build(bevel=0.003)
 
 # --- Captacion de aceite ----------------------------------------------------------
 p = Part("Captacion_Aceite", "interno")
@@ -594,7 +594,7 @@ for x in CYL_X:
     p.tube([(x, 0.052, VT + 0.013), (x, 0.066, VT + 0.015), (x + 0.010, 0.072, VT + 0.012)],
            0.0028, "goma", seg=8, smooth=True)
 p.xcyl(-0.100, 0.135, 0.072, VT + 0.012, 0.005, "goma", seg=10)                        # mazo de cables
-p.build()
+p.build(bevel=0.0015)
 
 # --- Inyeccion directa ------------------------------------------------------------------
 p = Part("Inyeccion", "auxiliar")
@@ -606,7 +606,7 @@ p.box((0.112, -CAM_Y, VT + 0.018), (0.045, 0.045, 0.036), "acero")              
 p.cyl((0.112, -CAM_Y, VT + 0.036), (0.112, -CAM_Y, VT + 0.050), 0.012, "acero_pulido", seg=20)
 p.tube([(0.112, -0.066, VT + 0.015), (0.128, -0.105, HEAD_TOP + 0.030),
         (0.122, -0.100, DECK + 0.052), (0.112, -0.094, DECK + 0.032)], 0.003, "acero_pulido", seg=8, smooth=True)
-p.build()
+p.build(bevel=0.001)
 
 # --- Admision ---------------------------------------------------------------------
 PLN_Y, PLN_Z = -0.205, DECK + 0.060
@@ -628,7 +628,7 @@ p.torus((0.186, PLN_Y, PLN_Z), UPX, 0.0365, 0.002, "acero_pulido")
 p.cyl((-0.060, PLN_Y, PLN_Z + 0.036), (-0.060, PLN_Y, PLN_Z + 0.052), 0.008, "plastico_negro", seg=12)  # sensor MAP
 p.tube([(-0.110, -0.050, VT + 0.002), (-0.110, -0.110, VT + 0.012), (-0.105, -0.175, PLN_Z + 0.060),
         (-0.100, PLN_Y, PLN_Z + 0.036)], 0.006, "goma", seg=10, smooth=True)           # ventilacion de carter
-p.build()
+p.build(bevel=0.002)
 
 # --- Turbocompresor ----------------------------------------------------------------
 TY, TZ = 0.190, DECK - 0.008
@@ -728,7 +728,7 @@ p.box((0.130, -0.118, -0.040), (0.016, 0.050, 0.060), "aluminio")
 p.tube([(0.060, WALL_UP + 0.004, 0.110), (0.060, WALL_UP + 0.030, 0.200), (0.060, 0.125, DECK + 0.125)],
        0.004, "acero_pulido", seg=8, smooth=True)                                      # varilla de nivel
 p.torus((0.060, 0.125, DECK + 0.137), UPX, 0.012, 0.003, "amarillo", n=20, seg=8)
-p.build()
+p.build(bevel=0.0015)
 
 p = Part("Correa", "auxiliar")
 loop = hull_loop([(0, 0, 0.0685), (ALT[0], ALT[1], 0.0265), (AC[0], AC[1], 0.0505)], X_BELT)

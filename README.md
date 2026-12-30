@@ -20,9 +20,16 @@ cd Scene
 python -m http.server 8000
 ```
 
-Luego abrir http://localhost:8000. Controles: orbitar con el mouse; vistas Solido, Rayos X y
-Corte (con plano deslizable); colores didacticos; ocultar auxiliares; regimen visual; indicador
-del ciclo de 4 tiempos por cilindro; clic en una pieza para ver su funcion.
+Luego abrir http://localhost:8000. Controles: menu plegable (icono arriba a la izquierda, cerrado
+por defecto en celular); orbitar con mouse o dedo; vistas Solido, Rayos X y Corte (plano
+deslizable); seis encuadres de camara; colores didacticos; ocultar auxiliares; regimen visual;
+control exacto del angulo de cigueñal; indicador del ciclo de 4 tiempos por cilindro; clic en
+una pieza para ver su funcion. El encuadre se ajusta a la pantalla, incluso en vertical.
+
+La iluminacion (estudio de tres paneles + sombra de contacto), la variacion procedural de
+superficie por material y las revisiones de claridad siguen las pautas del skill
+[3dviz-pro-max](https://github.com/viettranx/3dviz-pro-max) (MIT). No se copio codigo del skill
+al repositorio.
 
 ## Deploy en Vercel
 
