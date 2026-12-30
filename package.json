@@ -1,0 +1,14 @@
+{
+  "name": "turbo-motor-l3t",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "bundle": "esbuild Scene/src/main.js --bundle --minify --format=esm --target=es2020 --outfile=Scene/app.js",
+    "modelo": "python Blender/build_engine.py"
+  },
+  "devDependencies": {
+    "@gltf-transform/cli": "^4.1.0",
+    "esbuild": "^0.24.0",
+    "three": "0.188.0"
+  }
+}

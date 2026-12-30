@@ -9,7 +9,7 @@ construido con Blender y visualizado con three.js / WebGL.
 |---|---|
 | `Ref/` | Documentacion tecnica, fuentes, parametros de modelado (`parametros.json`) y capturas |
 | `Blender/` | `build_engine.py` (genera la geometria) y `motor_L3T.blend` |
-| `Scene/` | Visor three.js: `index.html`, `main.js`, `models/motor_L3T.glb`, three.js r188 en `vendor/` |
+| `Scene/` | Visor three.js: `index.html`, `app.js` (empaquetado), `src/main.js` (fuente), `models/motor_L3T.glb` |
 
 ## Ver la escena
 
@@ -36,16 +36,35 @@ al repositorio.
 `vercel.json` publica la carpeta `Scene/` como raiz del sitio, sin build. Si el proyecto de
 Vercel tiene configurado otro "Root Directory" u "Output Directory", dejar ambos vacios.
 
-## Regenerar el modelo
+## Regenerar el modelo y el visor
 
-Editar `Ref/parametros.json` y ejecutar:
+Requiere Node para comprimir el modelo y empaquetar el visor:
+
+```bash
+npm install
+```
+
+Modelo (editar `Ref/parametros.json` y ejecutar; tambien sirve `pip install bpy` y `npm run modelo`):
 
 ```bash
 blender --background --python Blender/build_engine.py
 ```
 
-Tambien funciona con `pip install bpy` y `python Blender/build_engine.py`.
-Sobrescribe `Blender/motor_L3T.blend` y `Scene/models/motor_L3T.glb`.
+Genera `Blender/motor_L3T.blend` y `Scene/models/motor_L3T.glb` (soldado, remuestreado y
+comprimido con meshopt). Visor (tras editar `Scene/src/main.js`):
+
+```bash
+npm run bundle
+```
+
+`Scene/app.js` y el GLB se versionan, asi que Vercel no ejecuta ningun build.
+
+## Rendimiento
+
+- Modelo: ~75 mil triangulos, GLB con meshopt (~0.7 MB antes de la compresion HTTP).
+- Visor: un solo archivo JS con three.js incluido; el GLB se precarga en paralelo.
+- Iluminacion de estudio horneada en el mapa de entorno; una sola luz dinamica con sombra.
+- Se dibuja solo cuando algo cambia; la resolucion interna baja sola si el equipo no llega a ~40 fps.
 
 ## Alcance
 

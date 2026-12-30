@@ -80,7 +80,7 @@ def get_mat(name):
     return m
 
 
-def catmull(pts, per_seg=8):
+def catmull(pts, per_seg=5):
     ext = [pts[0]] + list(pts) + [pts[-1]]
     out = []
     for i in range(1, len(ext) - 2):
@@ -148,7 +148,7 @@ class Part:
         for f in {f for v in ret["verts"] for f in v.link_faces}:
             f.material_index = idx
 
-    def tube(self, pts, r, m, seg=20, cyclic=False, smooth=False):
+    def tube(self, pts, r, m, seg=16, cyclic=False, smooth=False):
         pts = [Vector(p) for p in pts]
         radii = list(r) if isinstance(r, (list, tuple)) else None
         if smooth:
@@ -185,13 +185,13 @@ class Part:
         for f in faces:
             f.material_index = idx
 
-    def cyl(self, p0, p1, r, m, seg=40):
+    def cyl(self, p0, p1, r, m, seg=28):
         self.tube([p0, p1], r, m, seg=seg)
 
-    def xcyl(self, x0, x1, y, z, r, m, seg=40):
+    def xcyl(self, x0, x1, y, z, r, m, seg=28):
         self.cyl((x0, y, z), (x1, y, z), r, m, seg)
 
-    def hollow(self, p0, p1, ro, ri, m, seg=36):
+    def hollow(self, p0, p1, ro, ri, m, seg=28):
         p0, p1 = Vector(p0), Vector(p1)
         t = (p1 - p0).normalized()
         n, b = basis(t)
@@ -208,7 +208,7 @@ class Part:
                          (o0[k], i0[k], i0[k2], o0[k2]), (o1[k], o1[k2], i1[k2], i1[k])):
                 self.bm.faces.new(quad).material_index = idx
 
-    def torus(self, center, axis, big_r, small_r, m, n=36, seg=10):
+    def torus(self, center, axis, big_r, small_r, m, n=28, seg=8):
         c, t = Vector(center), Vector(axis).normalized()
         u, v = basis(t)
         pts = [c + (u * math.cos(2 * math.pi * i / n) + v * math.sin(2 * math.pi * i / n)) * big_r
@@ -219,11 +219,11 @@ class Part:
         p0, p1 = Vector(p0), Vector(p1)
         t = p1 - p0
         u, v = basis(t.normalized())
-        steps = int(turns * 12)
+        steps = int(turns * 9)
         pts = [p0 + t * (i / steps) + (u * math.cos(2 * math.pi * turns * i / steps)
                                        + v * math.sin(2 * math.pi * turns * i / steps)) * rad
                for i in range(steps + 1)]
-        self.tube(pts, wire, m, seg=6)
+        self.tube(pts, wire, m, seg=5)
 
     def prism_x(self, prof, x0, x1, m):
         idx = self._mi(m)
@@ -246,7 +246,7 @@ class Part:
             self.box(((x0 + x1) / 2, y - r * math.sin(a), z + r * math.cos(a)),
                      (abs(x1 - x0), width, depth), m, rot=Matrix.Rotation(a, 4, "X"))
 
-    def volute_x(self, x, y, z, hub_r, r0, r1, mouth, direction, start_deg, m, n=40, seg=14):
+    def volute_x(self, x, y, z, hub_r, r0, r1, mouth, direction, start_deg, m, n=30, seg=12):
         """Voluta en espiral (plano YZ) con boca tangencial de largo `mouth`."""
         pts, radii = [], []
         sweep = math.radians(325)
@@ -281,7 +281,7 @@ class Part:
         if bevel > 0:
             mod = obj.modifiers.new("Bisel", "BEVEL")
             mod.width = bevel
-            mod.segments = 2
+            mod.segments = 1
             mod.limit_method = "ANGLE"
             mod.angle_limit = math.radians(40)
             bpy.context.view_layer.update()
@@ -494,11 +494,11 @@ for i, x in enumerate(CYL_X):
     o = (x, 0, Z_REF)
     rp = BORE / 2 - 0.0004
     p = Part(f"Piston_{i + 1}", "interno", origin=o)
-    p.cyl((x, 0, Z_REF + 0.008), (x, 0, Z_REF + COMP), rp, "aluminio", seg=48)          # cabeza
-    p.hollow((x, 0, Z_REF - 0.024), (x, 0, Z_REF + 0.008), rp - 0.0008, rp - 0.0045, "aluminio", seg=48)  # falda
+    p.cyl((x, 0, Z_REF + 0.008), (x, 0, Z_REF + COMP), rp, "aluminio", seg=36)          # cabeza
+    p.hollow((x, 0, Z_REF - 0.024), (x, 0, Z_REF + 0.008), rp - 0.0008, rp - 0.0045, "aluminio", seg=36)  # falda
     p.cyl((x, 0, Z_REF + COMP), (x, 0, Z_REF + COMP + 0.0006), 0.024, "carbon", seg=32)  # camara en la cabeza
     for dz, mt in ((0.025, "acero_pulido"), (0.020, "acero_pulido"), (0.014, "acero")):
-        p.cyl((x, 0, Z_REF + dz - 0.0008), (x, 0, Z_REF + dz + 0.0008), BORE / 2 - 0.0001, mt, seg=48)
+        p.cyl((x, 0, Z_REF + dz - 0.0008), (x, 0, Z_REF + dz + 0.0008), BORE / 2 - 0.0001, mt, seg=36)
     p.xcyl(x - 0.030, x + 0.030, 0, Z_REF, 0.009, "acero_pulido")                       # bulon
     for sx in (-1, 1):
         p.xcyl(x + sx * 0.013, x + sx * 0.026, 0, Z_REF, 0.014, "aluminio", seg=24)     # alojamientos de bulon
@@ -616,7 +616,7 @@ for x in (-0.129, -0.043, 0.043):
     p.xcyl(x - 0.003, x + 0.003, PLN_Y, PLN_Z, 0.041, "plastico_negro")                # nervios del plenum
 for x in CYL_X:
     p.tube([(x, PLN_Y + 0.010, PLN_Z + 0.022), (x, -0.165, PLN_Z + 0.060),
-            (x, -0.122, PLN_Z + 0.058), (x, -0.090, DECK + 0.072)], 0.019, "plastico_negro", seg=20, smooth=True)
+            (x, -0.122, PLN_Z + 0.058), (x, -0.090, DECK + 0.072)], 0.019, "plastico_negro", seg=16, smooth=True)
 p.xcyl(0.125, 0.178, PLN_Y, PLN_Z, 0.032, "aluminio")                                 # cuerpo de mariposa
 p.box((0.150, PLN_Y, PLN_Z), (0.012, 0.080, 0.080), "aluminio")
 for sy in (-1, 1):
@@ -650,7 +650,7 @@ p.xcyl(0.046, 0.086, TY, TZ, 0.046, "aluminio")
 p.torus((0.048, TY, TZ), UPX, 0.047, 0.003, "acero_pulido")
 p.hollow((0.086, TY, TZ), (0.140, TY, TZ), 0.030, 0.0255, "aluminio")                 # entrada de aire
 p.tube([m1, m1 + Vector((0.004, 0.022, -0.010)), m1 + Vector((0.030, 0.030, -0.055)),
-        m1 + Vector((0.085, 0.015, -0.085))], 0.019, "aluminio", seg=20, smooth=True)  # hacia el intercooler
+        m1 + Vector((0.085, 0.015, -0.085))], 0.019, "aluminio", seg=16, smooth=True)  # hacia el intercooler
 p.box((0.030, TY + 0.012, TZ + 0.078), (0.052, 0.046, 0.040), "plastico_negro")       # actuador electrico de wastegate
 p.cyl((0.004, TY + 0.012, TZ + 0.072), (-0.045, TY + 0.012, TZ + 0.052), 0.003, "acero_pulido", seg=8)
 p.cyl((-0.045, TY + 0.012, TZ + 0.052), (-0.045, TY, TZ + 0.040), 0.005, "acero", seg=10)
@@ -673,12 +673,12 @@ rotor = p.build()
 CAT_Y = TY + 0.005
 p = Part("Escape", "auxiliar")
 p.tube([(-0.080, TY, TZ), (-0.108, TY, TZ - 0.003), (-0.128, TY + 0.003, TZ - 0.030),
-        (-0.128, CAT_Y, TZ - 0.060)], 0.028, "inox_escape", seg=24, smooth=True)
-p.tube([(-0.128, CAT_Y, TZ - 0.060), (-0.128, CAT_Y, TZ - 0.080)], [0.028, 0.050], "inox_escape", seg=40)
+        (-0.128, CAT_Y, TZ - 0.060)], 0.028, "inox_escape", seg=18, smooth=True)
+p.tube([(-0.128, CAT_Y, TZ - 0.060), (-0.128, CAT_Y, TZ - 0.080)], [0.028, 0.050], "inox_escape", seg=32)
 p.cyl((-0.128, CAT_Y, TZ - 0.080), (-0.128, CAT_Y, 0.030), 0.050, "inox_escape")       # catalizador
 for z in (TZ - 0.095, (TZ - 0.080 + 0.030) / 2, 0.045):
     p.torus((-0.128, CAT_Y, z), UPZ, 0.0505, 0.0025, "acero")
-p.tube([(-0.128, CAT_Y, 0.030), (-0.128, CAT_Y, -0.010)], [0.050, 0.028], "inox_escape", seg=40)
+p.tube([(-0.128, CAT_Y, 0.030), (-0.128, CAT_Y, -0.010)], [0.050, 0.028], "inox_escape", seg=32)
 p.cyl((-0.128, CAT_Y, -0.010), (-0.128, CAT_Y, -0.018), 0.042, "acero", seg=24)        # brida
 p.cyl((-0.128, CAT_Y + 0.028, TZ - 0.060), (-0.128, CAT_Y + 0.060, TZ - 0.045), 0.006, "acero_pulido", seg=6)  # sonda lambda
 p.tube([(-0.128, CAT_Y + 0.060, TZ - 0.045), (-0.120, CAT_Y + 0.075, TZ - 0.010), (-0.100, CAT_Y + 0.060, TZ + 0.040)],
@@ -765,12 +765,15 @@ for step in range(N_STEPS + 1):
 scene.frame_set(1)
 
 # --- Guardar y exportar ----------------------------------------------------------------
+scene["meta"] = json.dumps({"orden_encendido": ORDER, "cil_x": CYL_X, "plano_junta": DECK, "diametro": BORE,
+                            "carrera": STROKE, "biela": L, "grados_por_clip": 720})
 blend_path = os.path.join(HERE, "motor_L3T.blend")
+raw_path = os.path.join(HERE, "motor_L3T.raw.glb")
 glb_path = os.path.join(ROOT, "Scene", "models", "motor_L3T.glb")
 os.makedirs(os.path.dirname(glb_path), exist_ok=True)
 bpy.ops.wm.save_as_mainfile(filepath=blend_path)
 bpy.ops.export_scene.gltf(
-    filepath=glb_path,
+    filepath=raw_path,
     export_format="GLB",
     export_apply=True,
     export_extras=True,
@@ -778,11 +781,24 @@ bpy.ops.export_scene.gltf(
     export_animations=True,
     export_animation_mode="SCENE",
 )
-with open(os.path.join(ROOT, "Scene", "models", "motor_L3T.json"), "w", encoding="utf-8") as fh:
-    json.dump({"orden_encendido": ORDER, "cil_x": CYL_X, "plano_junta": DECK, "diametro": BORE,
-               "carrera": STROKE, "biela": L, "grados_por_clip": 720}, fh, indent=1)
 tris = sum(len(o.data.loop_triangles) or (o.data.calc_loop_triangles() or len(o.data.loop_triangles))
            for o in scene.objects if o.type == "MESH")
 print(f"OK objetos={len(scene.objects)} triangulos={tris} deck={DECK * 1000:.1f}mm")
+
+# Compresion para la web (soldado + remuestreo + meshopt). Requiere `npm install` en la raiz;
+# si no esta disponible se publica el GLB sin comprimir, que el visor tambien carga.
+import shutil
+import subprocess
+gt = os.path.join(ROOT, "node_modules", ".bin", "gltf-transform")
+try:
+    tmp = raw_path.replace(".raw.glb", ".tmp.glb")
+    subprocess.run([gt, "weld", raw_path, tmp], check=True, capture_output=True)
+    subprocess.run([gt, "resample", tmp, tmp], check=True, capture_output=True)
+    subprocess.run([gt, "meshopt", tmp, glb_path, "--level", "medium"], check=True, capture_output=True)
+    os.remove(tmp)
+    print("glb comprimido:", os.path.getsize(glb_path), "bytes")
+except (OSError, subprocess.CalledProcessError) as exc:
+    shutil.copyfile(raw_path, glb_path)
+    print("gltf-transform no disponible, se copia sin comprimir:", exc)
 print("blend:", blend_path)
 print("glb:", glb_path)

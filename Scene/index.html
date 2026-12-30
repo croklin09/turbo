@@ -57,9 +57,8 @@
     button { padding: 9px 4px; }
   }
 </style>
-<script type="importmap">
-{ "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/addons/" } }
-</script>
+<link rel="preload" href="./models/motor_L3T.glb" as="fetch" type="model/gltf-binary" crossorigin>
+<link rel="modulepreload" href="./app.js">
 </head>
 <body>
 <div id="estado">Cargando modelo…</div>
@@ -105,6 +104,6 @@
 </div>
 <div id="info" class="card"><h2 id="infoT"></h2><p id="infoD"></p></div>
 <div id="pieza" class="card">Clic en una pieza para ver su función</div>
-<script type="module" src="./main.js"></script>
+<script type="module" src="./app.js"></script>
 </body>
 </html>

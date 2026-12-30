@@ -1,2 +1,5 @@
 __pycache__/
 *.blend1
+node_modules/
+Blender/*.raw.glb
+Blender/*.tmp.glb

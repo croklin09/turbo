@@ -1,11 +1,9 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
 const MODEL_URL = './models/motor_L3T.glb';
-const META_URL = './models/motor_L3T.json';
 
 // Descripcion y color didactico por pieza (se busca por prefijo del nombre)
 const PIEZAS = [
@@ -43,20 +41,47 @@ const piezaDe = (name) => PIEZAS.find((p) => name.startsWith(p[0]));
 const $ = (id) => document.getElementById(id);
 
 // --- Render ---------------------------------------------------------------------
-const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+// Calidad segun dispositivo: en celular se evita el MSAA a alta densidad y el ruido procedural.
+const MOVIL = window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 720;
+let pixelRatio = Math.min(window.devicePixelRatio, MOVIL ? 1.5 : 2);
+const renderer = new THREE.WebGLRenderer({ antialias: !MOVIL || window.devicePixelRatio < 2, alpha: true,
+  powerPreference: 'high-performance' });
+renderer.setPixelRatio(pixelRatio);
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 0.9;
+renderer.toneMappingExposure = 0.95;
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.autoUpdate = false;
 renderer.localClippingEnabled = true;
 document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-const pmrem = new THREE.PMREMGenerator(renderer);
-scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.03).texture;
-scene.environmentIntensity = 0.45;
+// Estudio de tres paneles horneado en el mapa de entorno: da los brillos y la luz difusa sin
+// costo por cuadro (antes eran tres RectAreaLight evaluadas en cada pixel).
+function estudio() {
+  const env = new THREE.Scene();
+  env.add(new THREE.Mesh(new THREE.BoxGeometry(8, 8, 8),
+    new THREE.MeshBasicMaterial({ color: 0x3a4049, side: THREE.BackSide })));
+  const panel = (color, k, w, h, elev, azim, dist) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h),
+      new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(k), side: THREE.DoubleSide }));
+    m.position.setFromSphericalCoords(dist, THREE.MathUtils.degToRad(90 - elev), THREE.MathUtils.degToRad(azim));
+    m.lookAt(0, 0, 0);
+    env.add(m);
+  };
+  panel(0xfff4e6, 11, 3.0, 3.6, 38, 322, 3.2);   // key: forma y brillos
+  panel(0xdfe8ff, 4, 4.0, 2.8, 12, 55, 3.4);  // fill: abre sombras
+  panel(0xffffff, 8, 1.4, 3.2, 28, 175, 3.2);   // rim: separa la silueta
+  panel(0xffffff, 3.5, 4.0, 4.0, 89, 0, 3.6);   // cenital suave
+  panel(0x596270, 1, 8, 8, -89, 0, 3.6);        // rebote del piso
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const tex = pmrem.fromScene(env, 0.03).texture;
+  pmrem.dispose();
+  env.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } });
+  return tex;
+}
+scene.environment = estudio();
+scene.environmentIntensity = 1.0;
 
 const camera = new THREE.PerspectiveCamera(36, window.innerWidth / window.innerHeight, 0.01, 50);
 const controls = new OrbitControls(camera, renderer.domElement);
@@ -64,26 +89,11 @@ controls.enableDamping = true;
 controls.minDistance = 0.25;
 controls.maxDistance = 6;
 
-// Estudio oscuro de tres paneles, escalado al motor (~0.5 m). Cada luz tiene una tarea:
-// key = forma y brillos, fill = abrir sombras, rim = separar la silueta, contact = sombra de apoyo.
-RectAreaLightUniformsLib.init();
 const SUBJECT = new THREE.Vector3(0, 0.12, 0);
-const PANELS = [
-  { color: 0xfff4e6, intensity: 9, w: 0.7, h: 1.0, elev: 38, azim: 322, dist: 1.3 },   // key
-  { color: 0xdfe8ff, intensity: 5, w: 1.1, h: 0.7, elev: 12, azim: 55, dist: 1.4 },     // fill
-  { color: 0xffffff, intensity: 14, w: 0.3, h: 1.0, elev: 28, azim: 175, dist: 1.3 },   // rim
-];
-for (const p of PANELS) {
-  const light = new THREE.RectAreaLight(p.color, p.intensity, p.w, p.h);
-  light.position.setFromSphericalCoords(p.dist, THREE.MathUtils.degToRad(90 - p.elev),
-    THREE.MathUtils.degToRad(p.azim)).add(SUBJECT);
-  light.lookAt(SUBJECT);
-  scene.add(light);
-}
-const key = new THREE.DirectionalLight(0xfff2e0, 1.3);
+const key = new THREE.DirectionalLight(0xfff2e0, 1.5);
 key.position.set(-0.9, 1.6, 1.3);
 key.castShadow = true;
-key.shadow.mapSize.set(2048, 2048);
+key.shadow.mapSize.set(MOVIL ? 1024 : 2048, MOVIL ? 1024 : 2048);
 Object.assign(key.shadow.camera, { left: -0.55, right: 0.55, top: 0.55, bottom: -0.55, near: 0.5, far: 4 });
 key.shadow.bias = -0.0003;
 key.shadow.normalBias = 0.0015;
@@ -111,21 +121,16 @@ let rotor = null;
 let meta = null;
 const flashes = [];
 
-// Variacion de superficie por material: [frecuencia 1/m, relieve m, variacion de rugosidad]
+// Variacion de rugosidad por material: [frecuencia 1/m, amplitud]. Solo en escritorio.
 const SUPERFICIE = {
-  aluminio: [520, 0.00004, 0.14],
-  aluminio_oscuro: [520, 0.00005, 0.14],
-  fundicion: [380, 0.00014, 0.22],
-  inox_escape: [45, 0.0, 0.30],
-  plastico_negro: [1400, 0.00004, 0.16],
-  acero: [260, 0.0, 0.14],
-  goma: [900, 0.00005, 0.10],
+  aluminio: [520, 0.07], aluminio_oscuro: [520, 0.07], fundicion: [380, 0.10],
+  inox_escape: [45, 0.10], acero: [260, 0.05],
 };
 
 function addSuperficie(m, name) {
   const cfg = SUPERFICIE[name];
-  if (!cfg) return;
-  const [freq, bump, rough] = cfg.map((v) => v.toFixed(6));
+  if (!cfg || MOVIL) return;
+  const [freq, rough] = cfg.map((v) => v.toFixed(4));
   m.customProgramCacheKey = () => `sup-${name}`;
   m.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader
@@ -139,20 +144,9 @@ float supNoise(vec3 x) {
   vec3 i = floor(x); vec3 f = fract(x); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(mix(supHash(i), supHash(i + vec3(1,0,0)), f.x), mix(supHash(i + vec3(0,1,0)), supHash(i + vec3(1,1,0)), f.x), f.y),
              mix(mix(supHash(i + vec3(0,0,1)), supHash(i + vec3(1,0,1)), f.x), mix(supHash(i + vec3(0,1,1)), supHash(i + vec3(1,1,1)), f.x), f.y), f.z);
-}
-float supFbm(vec3 p) { return 0.6 * supNoise(p) + 0.3 * supNoise(p * 2.03) + 0.1 * supNoise(p * 4.01); }`)
+}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-float supH = supFbm(vObjPos * ${freq});
-float supL = supFbm(vObjPos * ${freq} * 0.07);
-roughnessFactor = clamp(roughnessFactor + (supH - 0.5) * ${rough} + (supL - 0.5) * ${rough}, 0.05, 1.0);`)
-      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-if (${bump} > 0.0) {
-  vec3 sX = dFdx(-vViewPosition); vec3 sY = dFdy(-vViewPosition);
-  vec3 r1 = cross(sY, normal); vec3 r2 = cross(normal, sX);
-  float det = dot(sX, r1);
-  vec3 g = sign(det) * (dFdx(supH) * r1 + dFdy(supH) * r2) * ${bump};
-  normal = normalize(abs(det) * normal - g);
-}`);
+roughnessFactor = clamp(roughnessFactor + (supNoise(vObjPos * ${freq}) + supNoise(vObjPos * ${freq} * 2.1) * 0.5 - 0.75) * ${rough}, 0.05, 1.0);`);
   };
 }
 
@@ -214,10 +208,10 @@ function applyRpm() {
 }
 
 // --- Carga ----------------------------------------------------------------------
-const loader = new GLTFLoader();
-Promise.all([loader.loadAsync(MODEL_URL), fetch(META_URL).then((r) => r.json())]).then(([gltf, m]) => {
-  meta = m;
+const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+loader.loadAsync(MODEL_URL).then((gltf) => {
   const root = gltf.scene;
+  meta = JSON.parse(root.userData.meta);
   scene.add(root);
 
   for (const part of root.children) {
@@ -247,17 +241,16 @@ Promise.all([loader.loadAsync(MODEL_URL), fetch(META_URL).then((r) => r.json())]
   setVista3D('inicio', true);
   addEscala(box);
 
-  // destello de combustion en cada camara
+  // destello de combustion en cada camara (solo emisivo: sin luces dinamicas)
+  const discGeo = new THREE.CylinderGeometry(meta.diametro * 0.46, meta.diametro * 0.46, 0.003, 24);
   for (const x of meta.cil_x) {
-    const light = new THREE.PointLight(0xff8a2a, 0, 0.11, 2);
-    light.position.set(x, meta.plano_junta + 0.004, 0);
-    const disc = new THREE.Mesh(
-      new THREE.CylinderGeometry(meta.diametro * 0.46, meta.diametro * 0.46, 0.003, 32),
+    const disc = new THREE.Mesh(discGeo,
       new THREE.MeshBasicMaterial({ color: 0xffb347, transparent: true, opacity: 0, depthWrite: false }));
-    disc.position.copy(light.position);
+    disc.position.set(x, meta.plano_junta + 0.004, 0);
     disc.renderOrder = 3;
-    scene.add(light, disc);
-    flashes.push({ light, disc });
+    disc.visible = false;
+    scene.add(disc);
+    flashes.push(disc);
   }
 
   if (gltf.animations.length) {
@@ -276,6 +269,7 @@ Promise.all([loader.loadAsync(MODEL_URL), fetch(META_URL).then((r) => r.json())]
   applyAux();
   applyRpm();
   $('estado').remove();
+  dirty = true;
   window.__motorListo = true;
 }).catch((err) => {
   $('estado').textContent = 'No se pudo cargar el modelo. Sirva la carpeta por HTTP (ver README).';
@@ -339,11 +333,16 @@ function addEscala(box) {
 }
 
 // --- Ciclo de 4 tiempos ---------------------------------------------------------
+let lastDeg = -1;
 function updateCiclo() {
   if (!mixer || !meta) return;
   const deg = ((mixer.time % clipDuration) / clipDuration) * meta.grados_por_clip;
-  $('ang').textContent = Math.round(deg);
-  if (!scrubbing) $('angSl').value = deg;
+  const degR = Math.round(deg);
+  if (degR !== lastDeg) {
+    lastDeg = degR;
+    $('ang').textContent = degR;
+    if (!scrubbing) $('angSl').value = degR;
+  }
   meta.orden_encendido.forEach((cil, k) => {
     const rel = (deg - k * 240 + 720) % 720;
     const [nombre, color] = FASES[Math.floor(rel / 180)];
@@ -355,8 +354,8 @@ function updateCiclo() {
     }
     const glow = rel < 60 ? 1 - rel / 60 : 0;
     const f = flashes[cil - 1];
-    f.light.intensity = glow * 0.6;
-    f.disc.material.opacity = glow * 0.85;
+    f.visible = glow > 0;
+    f.material.opacity = glow * 0.85;
   });
 }
 
@@ -416,7 +415,11 @@ function hitAt() {
 function setPointer(e) {
   pointer.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
 }
-renderer.domElement.addEventListener('pointermove', (e) => { setPointer(e); pointerDirty = true; });
+renderer.domElement.addEventListener('pointermove', (e) => {
+  if (e.pointerType !== 'mouse' || e.buttons) return;
+  setPointer(e);
+  pointerDirty = true;
+});
 renderer.domElement.addEventListener('pointerdown', (e) => {
   downAt = [e.clientX, e.clientY];
   if (window.innerWidth <= 720) setMenu(false);
@@ -437,6 +440,7 @@ window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
+  dirty = true;
   const prev = viewDist;
   viewDist = fitDist();
   camGoal = null;
@@ -444,16 +448,44 @@ window.addEventListener('resize', () => {
   camera.position.copy(controls.target).add(off);
 });
 
+// --- Bucle: se dibuja solo cuando algo cambia --------------------------------------
+let dirty = true;
+for (const ev of ['input', 'change', 'click']) document.addEventListener(ev, () => { dirty = true; });
+
 const clock = new THREE.Clock();
-renderer.setAnimationLoop(() => {
-  const dt = Math.min(clock.getDelta(), 0.1);
-  if (mixer && !paused) {
-    mixer.update(dt);
-    if (rotor) rotor.rotateX(dt * (Number($('rpm').value) / 60) * Math.PI * 2 * 3);
+let frame = 0;
+let slowAcc = 0;
+let slowN = 0;
+let lastPick = 0;
+
+// Si el equipo no llega a ~40 fps se baja la resolucion interna y, como ultimo recurso, las sombras.
+function adaptar(dt) {
+  slowAcc += dt;
+  if (++slowN < 45) return;
+  const avg = slowAcc / slowN;
+  slowAcc = slowN = 0;
+  if (avg < 0.025) return;
+  if (pixelRatio > 1) {
+    pixelRatio = Math.max(1, pixelRatio - 0.25);
+    renderer.setPixelRatio(pixelRatio);
+  } else if (renderer.shadowMap.enabled) {
+    renderer.shadowMap.enabled = false;
+    key.castShadow = false;
+    floor.visible = false;
   }
-  updateCiclo();
-  if (pointerDirty) {
+}
+
+renderer.setAnimationLoop((now) => {
+  const dt = Math.min(clock.getDelta(), 0.1);
+  const rpm = Number($('rpm').value);
+  const animando = mixer && !paused && rpm > 0;
+  if (animando) {
+    mixer.update(dt);
+    if (rotor) rotor.rotateX(dt * (rpm / 60) * Math.PI * 2 * 3);
+  }
+  if (pointerDirty && now - lastPick > 90) {
     pointerDirty = false;
+    lastPick = now;
     const hit = hitAt();
     const info = hit && piezaDe(hit.object.userData.parte);
     $('pieza').textContent = info ? info[2] : 'Clic en una pieza para ver su función';
@@ -463,7 +495,14 @@ renderer.setAnimationLoop(() => {
     camera.position.lerp(camGoal, 1 - Math.exp(-dt * 6));
     controls.target.lerp(SUBJECT, 1 - Math.exp(-dt * 6));
     if (camera.position.distanceTo(camGoal) < 0.002) camGoal = null;
+    dirty = true;
   }
-  controls.update();
+  const movida = controls.update();
+  if (!(animando || movida || dirty)) return;
+  updateCiclo();
+  // la sombra solo depende de las piezas: se recalcula cuando se mueven (en cuadros alternos) o cambia la vista
+  if (dirty || (animando && frame++ % 2 === 0)) renderer.shadowMap.needsUpdate = true;
+  dirty = false;
   renderer.render(scene, camera);
+  if (animando) adaptar(dt);
 });
