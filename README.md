@@ -3,7 +3,7 @@
 Modelo geometrico parametrico del motor GM L3T (Ecotec 1.3 Turbo, 3 cilindros en linea),
 construido con Blender y visualizado con three.js / WebGL.
 
-![Vista interna](Ref/capturas/interno.png)
+![Vista en corte](Ref/capturas/corte.png)
 
 | Carpeta | Contenido |
 |---|---|
@@ -20,8 +20,14 @@ cd Scene
 python -m http.server 8000
 ```
 
-Luego abrir http://localhost:8000. Controles: orbitar con el mouse, carcasa transparente,
-ocultar auxiliares, regimen visual y nombre de pieza al pasar el cursor.
+Luego abrir http://localhost:8000. Controles: orbitar con el mouse; vistas Solido, Rayos X y
+Corte (con plano deslizable); colores didacticos; ocultar auxiliares; regimen visual; indicador
+del ciclo de 4 tiempos por cilindro; clic en una pieza para ver su funcion.
+
+## Deploy en Vercel
+
+`vercel.json` publica la carpeta `Scene/` como raiz del sitio, sin build. Si el proyecto de
+Vercel tiene configurado otro "Root Directory" u "Output Directory", dejar ambos vacios.
 
 ## Regenerar el modelo
 

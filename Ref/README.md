@@ -68,7 +68,11 @@ Con theta = angulo de cigueñal y fase_i del munon i (r = 45.6 mm, L = 140 mm):
 - Arboles de levas: theta / 2
 - Eje de balanceo: -theta (contrarrotante a velocidad de cigueñal)
 
-La animacion cubre 720 grados (un ciclo de 4 tiempos) en 144 pasos. Las valvulas son estaticas.
+- Valvulas: alzada = max(0, e cos(d) + rn - rb), leva de base rb = 15 mm, nariz rn = 10 mm,
+  excentricidad e = 11 mm (alzada maxima 6 mm), d = angulo entre la nariz y el botador
+
+La animacion cubre 720 grados (un ciclo de 4 tiempos) en 144 pasos. La rueda del turbo
+gira en el visor, no en la animacion exportada.
 
 ## 6. Limitaciones
 
