@@ -1,0 +1,22 @@
+{
+  "auto": "Toyota GR Yaris (GXPA16), configuracion de rally",
+  "confirmado": {
+    "largo_mm": 3995,
+    "ancho_mm": 1805,
+    "alto_mm": 1455,
+    "batalla_mm": 2560,
+    "via_delantera_mm": 1535,
+    "via_trasera_mm": 1565,
+    "motor": "G16E-GTS, 3 cilindros en linea, 1618 cc, turbo",
+    "diametro_x_carrera_mm": "87.5 x 89.7",
+    "traccion": "integral GR-Four",
+    "carroceria": "3 puertas"
+  },
+  "asumido_para_modelado": {
+    "voladizo_delantero_mm": 830,
+    "diametro_rueda_mm": 650,
+    "ancho_neumatico_mm": 215,
+    "diametro_llanta_mm": 400,
+    "despeje_mm": 200
+  }
+}

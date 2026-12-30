@@ -23,7 +23,15 @@
     box-sizing: border-box; z-index: 2; transform-origin: top left; transition: opacity .18s ease, transform .18s ease;
     opacity: 0; transform: scale(.96) translateY(-6px); pointer-events: none; visibility: hidden; }
   body.menu-abierto #panel { opacity: 1; transform: none; pointer-events: auto; visibility: visible; }
-  #titulo { position: fixed; top: 16px; left: 72px; height: 44px; display: flex; flex-direction: column; justify-content: center;
+  #modeloBtn { position: fixed; top: 16px; left: 68px; width: 44px; height: 44px; padding: 0; z-index: 3;
+    display: grid; place-items: center; border-radius: 10px; background: var(--panel); border: 1px solid var(--line);
+    backdrop-filter: blur(6px); }
+  #modeloBtn svg { width: 24px; height: 24px; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round;
+    stroke-linejoin: round; fill: none; }
+  #modeloBtn .ic-motor, body[data-modelo=auto] #modeloBtn .ic-auto { display: none; }
+  body[data-modelo=auto] #modeloBtn .ic-motor { display: block; }
+  body[data-modelo=auto] .solo-motor { display: none; }
+  #titulo { position: fixed; top: 16px; left: 124px; height: 44px; display: flex; flex-direction: column; justify-content: center;
     pointer-events: none; }
   #titulo b { font-size: 15px; font-weight: 600; }
   #titulo span { font-size: 12px; color: var(--muted); }
@@ -53,12 +61,13 @@
   @media (max-width: 640px) {
     #info { top: auto; bottom: 60px; right: 12px; left: 12px; width: auto; }
     #panel { left: 12px; right: 12px; width: auto; max-width: 320px; top: 64px; max-height: calc(100% - 130px); }
-    #menuBtn { left: 12px; top: 12px; } #titulo { left: 66px; top: 12px; } #pieza { left: 12px; bottom: 12px; }
+    #menuBtn { left: 12px; top: 12px; } #modeloBtn { left: 62px; top: 12px; } #titulo { left: 116px; top: 12px; } #pieza { left: 12px; bottom: 12px; }
     button { padding: 9px 4px; }
   }
 </style>
 <link rel="preload" href="./models/motor_L3T.glb" as="fetch" type="model/gltf-binary" crossorigin>
 <link rel="modulepreload" href="./app.js">
+<meta name="description" content="Visor didáctico 3D: motor GM L3T 1.3 turbo de 3 cilindros y Toyota GR Yaris de rally.">
 </head>
 <body>
 <div id="estado">Cargando modelo…</div>
@@ -66,7 +75,11 @@
   <svg class="h" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
   <svg class="x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
 </button>
-<div id="titulo"><b>GM L3T 1.3 Turbo</b><span>3 cilindros en línea · modelo didáctico</span></div>
+<button id="modeloBtn" aria-label="Alternar entre motor y auto" title="Alternar entre motor y auto">
+  <svg class="ic-auto" viewBox="0 0 24 24"><path d="M3 15v-3l2.2-4.2A2 2 0 0 1 7 6.7h8.2a2 2 0 0 1 1.6.8L20 12h.5a1.5 1.5 0 0 1 1.5 1.5V15h-2"/><path d="M9 15h6"/><circle cx="6.5" cy="15.5" r="2.2"/><circle cx="17.5" cy="15.5" r="2.2"/><path d="M5.4 11.5h13.2"/></svg>
+  <svg class="ic-motor" viewBox="0 0 24 24"><path d="M7 9V6h6v3"/><path d="M8.5 6V4h3v2"/><path d="M4 12v5M4 14.5h2.5"/><path d="M6.5 11.5A2.5 2.5 0 0 1 9 9h5l2 2h2v2.5h2V11h1.5v8H20v-2.5h-2V19h-5l-2-2H9a2.5 2.5 0 0 1-2.5-2.5z"/></svg>
+</button>
+<div id="titulo"><b id="tituloB">GM L3T 1.3 Turbo</b><span id="tituloS">3 cilindros en línea · modelo didáctico</span></div>
 <div id="panel" class="card">
   <div class="seg" id="vista">
     <button data-v="solido">Sólido</button>
@@ -77,30 +90,25 @@
     <div class="row"><span>Plano de corte</span></div>
     <input type="range" id="corte" min="-0.12" max="0.26" step="0.005" value="0">
   </div>
-  <label><input type="checkbox" id="aux" checked> Mostrar auxiliares</label>
+  <label><input type="checkbox" id="aux" checked> <span id="auxL">Mostrar auxiliares</span></label>
   <label><input type="checkbox" id="col"> Colores didácticos</label>
   <div id="leyenda"></div>
-  <div class="row"><span>Régimen (visual)</span><span><span id="rpmv">40</span> rpm</span></div>
+  <div class="row"><span id="velL">Régimen (visual)</span><span><span id="rpmv">40</span> <span id="velU">rpm</span></span></div>
   <input type="range" id="rpm" min="0" max="600" step="10" value="40">
   <button id="pausa" style="width:100%;margin-top:8px">Pausar</button>
-  <div class="row"><span>Ángulo de cigüeñal</span><span class="muted">arrastrar para fijar</span></div>
-  <input type="range" id="angSl" min="0" max="720" step="1" value="0">
-  <div class="sec">
+  <div class="solo-motor">
+    <div class="row"><span>Ángulo de cigüeñal</span><span class="muted">arrastrar para fijar</span></div>
+    <input type="range" id="angSl" min="0" max="720" step="1" value="0">
+  </div>
+  <div class="sec solo-motor">
     <h2>Ciclo de 4 tiempos · <span id="ang">0</span>°</h2>
     <div id="ciclo"></div>
   </div>
   <div class="sec">
     <h2>Vistas</h2>
-    <div class="seg" id="vistas3d">
-      <button data-c="inicio">Inicio</button><button data-c="admision">Admisión</button><button data-c="escape">Escape</button>
-      <button data-c="distribucion">Distrib.</button><button data-c="volante">Volante</button><button data-c="superior">Superior</button>
-    </div>
+    <div class="seg" id="vistas3d"></div>
   </div>
-  <div class="sec muted">
-    <b>1341 cc</b> · 79.0 × 91.2 mm · 10.0:1<br>
-    <b>115 kW (155 hp)</b> · <b>236 Nm</b><br>
-    DOHC 12V · inyección directa · cadena
-  </div>
+  <div class="sec muted" id="specs"></div>
 </div>
 <div id="info" class="card"><h2 id="infoT"></h2><p id="infoD"></p></div>
 <div id="pieza" class="card">Clic en una pieza para ver su función</div>

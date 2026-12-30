@@ -71,3 +71,12 @@ npm run bundle
 Diametro, carrera, cilindrada y arquitectura provienen de fuentes publicas. Las cotas
 restantes (distancia entre cilindros, biela, posicion de perifericos) son estimaciones:
 ver `Ref/README.md`. No es una reproduccion CAD del motor real.
+
+## Auto: Toyota GR Yaris de rally
+
+El visor alterna entre motor y auto con el segundo icono de la barra superior (o abriendo `#auto`).
+El auto se genera con `python Blender/build_car.py` a partir de `Ref/auto_parametros.json` y se
+publica en `Scene/models/gr_yaris_rally.glb`. `Blender/geo.py` contiene las utilidades de geometría
+compartidas por ambos scripts. Fuentes y supuestos: `Ref/auto.md`.
+
+Nota: el motor del visor es el GM L3T 1.3; el GR Yaris monta el G16E-GTS 1.6 (también 3 cilindros turbo).
