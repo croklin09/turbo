@@ -7,7 +7,7 @@ construido con Blender y visualizado con three.js / WebGL.
 
 | Carpeta | Contenido |
 |---|---|
-| `Ref/` | Documentacion tecnica, fuentes, parametros de modelado (`parametros.json`) y capturas |
+| `Ref/` | Documentacion tecnica, fuentes, parametros de modelado (`parametros_G16E.json`, `parametros_L3T.json`) y capturas |
 | `Blender/` | `build_engine.py` (genera la geometria) y `motor_G16E.blend` |
 | `Scene/` | Visor three.js: `index.html`, `app.js` (empaquetado), `src/main.js` (fuente), `models/motor_G16E.glb` |
 
@@ -44,7 +44,7 @@ Requiere Node para comprimir el modelo y empaquetar el visor:
 npm install
 ```
 
-Modelo (editar `Ref/parametros.json` y ejecutar; tambien sirve `pip install bpy` y `npm run modelo`):
+Modelo (editar `Ref/parametros_G16E.json` y ejecutar; tambien sirve `pip install bpy` y `npm run modelo`):
 
 ```bash
 blender --background --python Blender/build_engine.py

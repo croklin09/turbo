@@ -1,7 +1,9 @@
 # Referencia tecnica - GM L3T 1.3 Turbo (3 cilindros)
 
+> Esta ficha corresponde al modelo anterior (GM L3T). El motor actual del visor es el Toyota G16E-GTS: ver [`motor_G16E.md`](motor_G16E.md).
+
 Documentacion reunida para modelar el motor en Blender y renderizarlo en three.js.
-Los valores geometricos que usa el modelo estan en [`parametros.json`](parametros.json);
+Los valores geometricos que usa el modelo estan en [`parametros_L3T.json`](parametros_L3T.json);
 el script `Blender/build_engine.py` los lee de ahi.
 
 ## 1. Datos confirmados por las fuentes
