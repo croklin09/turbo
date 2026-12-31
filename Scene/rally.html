@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tramo de rally generativo</title>
+<meta name="description" content="Tramo de rally infinito generado por semilla, con notas de copiloto.">
+<style>
+  :root { --panel: rgba(16,18,22,.72); --line: rgba(255,255,255,.14); --txt: #e8ecf1; --mut: #a7b0bb; --acc: #3d6fe0; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #a9c7e0; color: var(--txt);
+    font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  canvas { display: block; touch-action: none; }
+  .card { position: fixed; background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+    backdrop-filter: blur(8px); padding: 10px 12px; }
+  button, .btn, input[type=number] { font: inherit; color: var(--txt); background: rgba(255,255,255,.08);
+    border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; cursor: pointer; text-decoration: none; }
+  button:hover, .btn:hover { background: rgba(255,255,255,.16); }
+  button:focus-visible, .btn:focus-visible, input:focus-visible { outline: 2px solid #8fb0ff; outline-offset: 2px; }
+  #barra { top: 12px; left: 12px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; max-width: calc(100vw - 24px); }
+  #barra .btn { display: grid; place-items: center; width: 40px; height: 36px; padding: 0; }
+  #barra svg { width: 20px; height: 20px; stroke: currentColor; stroke-width: 1.8; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  #semilla { width: 86px; cursor: text; font-variant-numeric: tabular-nums; }
+  label { color: var(--mut); display: flex; align-items: center; gap: 6px; }
+  #ritmo { width: 110px; accent-color: var(--acc); }
+  #notas { top: 76px; left: 50%; transform: translateX(-50%); display: flex; gap: 12px; align-items: center; min-width: 250px; }
+  #flecha { width: 34px; height: 34px; flex: none; transition: transform .25s; }
+  #flecha path { stroke: #ffd24a; stroke-width: 3; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  #notaA { font-size: 20px; font-weight: 650; }
+  #notaS { color: var(--mut); }
+  #datos { bottom: 14px; left: 12px; display: flex; gap: 16px; align-items: baseline; font-variant-numeric: tabular-nums; }
+  #datos b { font-size: 26px; }
+  #datos span { color: var(--mut); }
+  #estado { position: fixed; inset: 0; display: grid; place-items: center; background: #14171c; z-index: 5; }
+  @media (max-width: 640px) {
+    #notas { top: auto; bottom: 74px; min-width: 0; width: calc(100vw - 24px); }
+    #ritmoL span { display: none; }
+  }
+</style>
+<link rel="preload" href="./models/gr_yaris_rally.glb" as="fetch" type="model/gltf-binary" crossorigin>
+<link rel="modulepreload" href="./rally.js">
+</head>
+<body>
+<div id="estado">Generando tramo…</div>
+<div id="barra" class="card">
+  <a class="btn" href="./" aria-label="Volver al visor" title="Volver al visor"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></a>
+  <label>Semilla <input type="number" id="semilla" min="1" inputmode="numeric" aria-label="Semilla del tramo"></label>
+  <button id="nuevo">Nuevo tramo</button>
+  <button id="cam">Cámara</button>
+  <button id="pausa">Pausar</button>
+  <label id="ritmoL"><span>Ritmo</span> <input type="range" id="ritmo" min="40" max="130" value="100" aria-label="Ritmo del piloto"></label>
+</div>
+<div id="notas" class="card" aria-live="off">
+  <svg id="flecha" viewBox="0 0 34 34"><path d="M17 29V6M8 15l9-9 9 9"/></svg>
+  <div><div id="notaA"></div><div id="notaS"></div></div>
+</div>
+<div id="datos" class="card">
+  <div><b id="vel">0</b> <span>km/h</span></div>
+  <div><b id="dist">0.00</b> <span>km</span></div>
+  <div><span id="bioma"></span></div>
+</div>
+<script type="module" src="./rally.js"></script>
+</body>
+</html>

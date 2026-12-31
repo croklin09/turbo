@@ -26,12 +26,17 @@
   #modeloBtn { position: fixed; top: 16px; left: 68px; width: 44px; height: 44px; padding: 0; z-index: 3;
     display: grid; place-items: center; border-radius: 10px; background: var(--panel); border: 1px solid var(--line);
     backdrop-filter: blur(6px); }
+  #rallyBtn { position: fixed; top: 16px; left: 120px; width: 44px; height: 44px; z-index: 3; display: grid;
+    place-items: center; border-radius: 10px; background: var(--panel); border: 1px solid var(--line);
+    color: inherit; backdrop-filter: blur(6px); }
+  #rallyBtn svg { width: 22px; height: 22px; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round;
+    stroke-linejoin: round; fill: none; }
   #modeloBtn svg { width: 24px; height: 24px; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round;
     stroke-linejoin: round; fill: none; }
   #modeloBtn .ic-motor, body[data-modelo=auto] #modeloBtn .ic-auto { display: none; }
   body[data-modelo=auto] #modeloBtn .ic-motor { display: block; }
   body[data-modelo=auto] .solo-motor { display: none; }
-  #titulo { position: fixed; top: 16px; left: 124px; height: 44px; display: flex; flex-direction: column; justify-content: center;
+  #titulo { position: fixed; top: 16px; left: 176px; height: 44px; display: flex; flex-direction: column; justify-content: center;
     pointer-events: none; }
   #titulo b { font-size: 15px; font-weight: 600; }
   #titulo span { font-size: 12px; color: var(--muted); }
@@ -61,7 +66,7 @@
   @media (max-width: 640px) {
     #info { top: auto; bottom: 60px; right: 12px; left: 12px; width: auto; }
     #panel { left: 12px; right: 12px; width: auto; max-width: 320px; top: 64px; max-height: calc(100% - 130px); }
-    #menuBtn { left: 12px; top: 12px; } #modeloBtn { left: 62px; top: 12px; } #titulo { left: 116px; top: 12px; } #pieza { left: 12px; bottom: 12px; }
+    #menuBtn { left: 12px; top: 12px; } #modeloBtn { left: 62px; top: 12px; } #rallyBtn { left: 112px; top: 12px; } #titulo { left: 166px; top: 12px; } #pieza { left: 12px; bottom: 12px; }
     button { padding: 9px 4px; }
   }
 </style>
@@ -79,6 +84,9 @@
   <svg class="ic-auto" viewBox="0 0 24 24"><path d="M3 15v-3l2.2-4.2A2 2 0 0 1 7 6.7h8.2a2 2 0 0 1 1.6.8L20 12h.5a1.5 1.5 0 0 1 1.5 1.5V15h-2"/><path d="M9 15h6"/><circle cx="6.5" cy="15.5" r="2.2"/><circle cx="17.5" cy="15.5" r="2.2"/><path d="M5.4 11.5h13.2"/></svg>
   <svg class="ic-motor" viewBox="0 0 24 24"><path d="M7 9V6h6v3"/><path d="M8.5 6V4h3v2"/><path d="M4 12v5M4 14.5h2.5"/><path d="M6.5 11.5A2.5 2.5 0 0 1 9 9h5l2 2h2v2.5h2V11h1.5v8H20v-2.5h-2V19h-5l-2-2H9a2.5 2.5 0 0 1-2.5-2.5z"/></svg>
 </button>
+<a id="rallyBtn" href="./rally.html" aria-label="Tramo de rally generativo" title="Tramo de rally generativo">
+  <svg viewBox="0 0 24 24"><path d="M5 21V4"/><path d="M5 4h13l-3 4 3 4H5"/></svg>
+</a>
 <div id="titulo"><b id="tituloB">Toyota G16E-GTS 1.6 Turbo</b><span id="tituloS">3 cilindros en línea · motor del GR Yaris</span></div>
 <div id="panel" class="card">
   <div class="seg" id="vista">

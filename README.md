@@ -80,3 +80,17 @@ publica en `Scene/models/gr_yaris_rally.glb`. `Blender/geo.py` contiene las util
 compartidas por ambos scripts. Fuentes y supuestos: `Ref/auto.md`.
 
 El motor del visor es el G16E-GTS del propio GR Yaris (`Ref/motor_G16E.md`). El GM L3T anterior se regenera con `MOTOR=L3T python Blender/build_engine.py`.
+
+## Tramo de rally generativo
+
+`Scene/rally.html` (tercer icono del visor): el GR Yaris recorre solo un tramo infinito generado por
+semilla. Fuente en `Scene/src/rally.js`, empaquetado a `Scene/rally.js` con `npm run bundle`.
+
+- Trazado: piezas de rally encadenadas (rectas y curvas de clase 1 a 6) con transicion suave de
+  curvatura; el rumbo esta acotado para que el tramo nunca se cruce consigo mismo.
+- Terreno: ruido en capas como funcion global; cada tramo de 160 m es una cinta transversal al
+  camino que talla calzada, cunetas y taludes y se funde con el relieve.
+- Biomas (bosque, desierto, nieve) cada 1.4 km, notas de copiloto generadas del propio trazado,
+  dificultad creciente, polvo y tres camaras. La semilla va en la URL (`#s=4242`) y repite el tramo.
+- El piloto es automatico: frena segun la curvatura que viene y busca el vertice. No hay fisica de
+  colision ni conduccion manual.
