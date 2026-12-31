@@ -92,8 +92,9 @@ semilla. Fuente en `Scene/src/rally.js`, empaquetado a `Scene/rally.js` con `npm
   camino que talla calzada, cunetas y taludes y se funde con el relieve.
 - Biomas (bosque, desierto, nieve) cada 1.4 km, notas de copiloto generadas del propio trazado,
   dificultad creciente, polvo y tres camaras. La semilla va en la URL (`#s=4242`) y repite el tramo.
-- El piloto es automatico: frena segun la curvatura que viene y busca el vertice. No hay fisica de
-  colision ni conduccion manual.
+- Piloto automatico (frena segun la curvatura que viene y busca el vertice) o conduccion manual con el
+  boton "Manejar": flechas o WASD, R vuelve al camino; en pantalla tactil aparecen botones. El modelo
+  manual es simple (bicicleta con agarre limitado, mas lento fuera de la calzada); no hay colisiones.
 
 ### Auto y tecnicas tomadas de `rally/`
 

@@ -470,7 +470,7 @@ function moverPolvo(dt) {
 // --- Conduccion automatica ---------------------------------------------------------
 const VMAX = 42;        // m/s en recta (150 km/h)
 const ALAT = 11;        // aceleracion lateral admitida en grava
-const est = { s: 6, v: 0, lat: 0, giro: 0, deriva: 0, rolido: 0 };
+const est = { s: 6, v: 0, lat: 0, giro: 0, deriva: 0, rolido: 0, rumbo: 0 };
 let camara = 0;
 let pausa = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const ritmo = () => Number($('ritmo').value) / 100;
@@ -486,29 +486,95 @@ function velocidadObjetivo(i) {
 const interp = (a, s) => { const i = Math.floor(s); return a[i] + (a[i + 1] - a[i]) * (s - i); };
 const pAuto = new THREE.Vector3(), pCam = new THREE.Vector3(), pMira = new THREE.Vector3();
 
+// --- Conduccion manual: modelo simple de bicicleta con agarre limitado ------------------------
+const man = { on: false, x: 0, z: 0, h: 0, hv: 0, v: 0, st: 0 };
+const ctl = { izq: 0, der: 0, acel: 0, freno: 0 };
+const difAng = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+// muestra del trazado mas cercana a (x, z), buscando alrededor de la ultima conocida
+function cerca(x, z) {
+  const i0 = Math.max(0, Math.floor(est.s) - 15);
+  let mj = i0, md = 1e9;
+  for (let j = i0; j < i0 + 60; j++) { const d = (T.x[j] - x) ** 2 + (T.z[j] - z) ** 2; if (d < md) { md = d; mj = j; } }
+  const fx = Math.sin(T.h[mj]), fz = Math.cos(T.h[mj]), dx = x - T.x[mj], dz = z - T.z[mj];
+  return { s: Math.max(1, mj + (dx * fx + dz * fz) / DS), d: dx * fz - dz * fx };
+}
+function alturaEn(x, z) {
+  const c = cerca(x, z), i = Math.floor(c.s);
+  const y = alturaLateral(i, c.d, x, z);
+  return lagoF(i) > 0 ? Math.max(y, T.y[i] - 0.2) : y;       // sobre el lago se anda por el hielo
+}
+function alCamino() {
+  const i = Math.floor(est.s);
+  Object.assign(man, { x: T.x[i], z: T.z[i], h: T.h[i], hv: T.h[i], v: THREE.MathUtils.clamp(man.v, 0, 8), st: 0 });
+}
+function manual(dt) {
+  const fuera = THREE.MathUtils.smoothstep(Math.abs(cerca(man.x, man.z).d), ANCHO, ANCHO + 2.5);
+  man.st += THREE.MathUtils.clamp(ctl.izq - ctl.der - man.st, -4 * dt, 4 * dt);
+  if (ctl.acel) man.v += 8.5 * (1 - (Math.max(man.v, 0) / 46) ** 2) * (1 - 0.5 * fuera) * dt;
+  if (ctl.freno) man.v -= (man.v > 0.5 ? 16 : 4) * dt;
+  man.v -= man.v * (0.05 + 0.9 * fuera) * dt;
+  man.v = THREE.MathUtils.clamp(man.v, -8, 46);
+  const ang = (0.55 / (1 + Math.abs(man.v) / 12)) * man.st;
+  man.h += (man.v * Math.tan(ang) / 2.5) * dt;
+  // la velocidad sigue al rumbo con retraso: de ahi sale el derrape (mas largo si se frena girando)
+  man.hv += difAng(man.h - man.hv) * Math.min(1, (ctl.freno && Math.abs(man.st) > 0.3 ? 1.5 : 3.2) * dt);
+  man.x += Math.sin(man.hv) * man.v * dt;
+  man.z += Math.cos(man.hv) * man.v * dt;
+  const c = cerca(man.x, man.z);
+  est.s = c.s;
+  if (Math.abs(c.d) > 45) alCamino();
+  const fx = Math.sin(man.h), fz = Math.cos(man.h), y = alturaEn(man.x, man.z);
+  const yF = alturaEn(man.x + fx * 1.3, man.z + fz * 1.3), yB = alturaEn(man.x - fx * 1.3, man.z - fz * 1.3);
+  const yL = alturaEn(man.x + fz * 0.8, man.z - fx * 0.8), yR = alturaEn(man.x - fz * 0.8, man.z + fx * 0.8);
+  est.v = man.v;
+  est.deriva = difAng(man.h - man.hv);
+  est.rumbo += difAng(man.hv - est.rumbo) * Math.min(1, dt * 5);
+  const rol = Math.atan((yR - yL) / 1.6) + THREE.MathUtils.clamp(-est.deriva * 0.25, -0.07, 0.07);
+  est.rolido += (rol - est.rolido) * Math.min(1, dt * 8);
+  pAuto.set(man.x, Math.max(y, (yF + yB) / 2) + 0.05, man.z);
+  auto.rotation.y = man.h + Math.PI;
+  chasis.rotation.x += (Math.atan((yF - yB) / 2.6) - chasis.rotation.x) * Math.min(1, dt * 10);
+  return ang;
+}
+function setManual(on) {
+  if (on) Object.assign(man, { x: pAuto.x, z: pAuto.z, h: interp(T.h, est.s), hv: interp(T.h, est.s), v: est.v, st: 0 });
+  else { est.lat = THREE.MathUtils.clamp(cerca(pAuto.x, pAuto.z).d, -1.5, 1.5); est.v = Math.max(0, est.v); }
+  man.on = on;
+  document.body.classList.toggle('manual', on);
+  $('modo').textContent = on ? 'Piloto automático' : 'Manejar';
+  $('modo').setAttribute('aria-pressed', String(on));
+}
+
 function avanzar(dt) {
   const i = Math.floor(est.s);
   asegurar(i + 100);
-  const vObj = velocidadObjetivo(i);
-  est.v += THREE.MathUtils.clamp(vObj - est.v, -9 * dt, 5.5 * dt);
-  est.s += (est.v * dt) / DS;
-  const k = interp(T.k, est.s), h = interp(T.h, est.s);
-  est.lat += (THREE.MathUtils.clamp(k * 60, -1.5, 1.5) - est.lat) * Math.min(1, dt * 2);   // busca el vertice
-  est.deriva += (THREE.MathUtils.clamp(k * est.v * 0.55, -0.4, 0.4) - est.deriva) * Math.min(1, dt * 4);
-  est.rolido += (THREE.MathUtils.clamp(-k * est.v * est.v * 0.004, -0.07, 0.07) - est.rolido) * Math.min(1, dt * 5);
-  const y = interp(T.y, est.s);
-  pAuto.set(interp(T.x, est.s) + Math.cos(h) * est.lat, y + 0.05, interp(T.z, est.s) - Math.sin(h) * est.lat);
+  let dirRueda;
+  if (man.on) {
+    dirRueda = manual(dt);
+  } else {
+    const vObj = velocidadObjetivo(i);
+    est.v += THREE.MathUtils.clamp(vObj - est.v, -9 * dt, 5.5 * dt);
+    est.s += (est.v * dt) / DS;
+    const k = interp(T.k, est.s), h = interp(T.h, est.s);
+    est.lat += (THREE.MathUtils.clamp(k * 60, -1.5, 1.5) - est.lat) * Math.min(1, dt * 2);   // busca el vertice
+    est.deriva += (THREE.MathUtils.clamp(k * est.v * 0.55, -0.4, 0.4) - est.deriva) * Math.min(1, dt * 4);
+    est.rolido += (THREE.MathUtils.clamp(-k * est.v * est.v * 0.004, -0.07, 0.07) - est.rolido) * Math.min(1, dt * 5);
+    const y = interp(T.y, est.s);
+    pAuto.set(interp(T.x, est.s) + Math.cos(h) * est.lat, y + 0.05, interp(T.z, est.s) - Math.sin(h) * est.lat);
+    auto.rotation.y = h + est.deriva + Math.PI;                     // el frente del modelo mira a -Z
+    chasis.rotation.x = Math.atan((T.y[i + 1] - T.y[i]) / DS);
+    est.rumbo = h;
+    dirRueda = THREE.MathUtils.clamp(k * 9 - est.deriva * 0.8, -0.5, 0.5);
+  }
   auto.position.copy(pAuto);
-  auto.rotation.y = h + est.deriva + Math.PI;                       // el frente del modelo mira a -Z
-  chasis.rotation.x = Math.atan((T.y[i + 1] - T.y[i]) / DS);
   chasis.rotation.z = est.rolido;
   est.giro += (est.v * dt) / WR;
   for (const w of ruedas) {
     w.userData.giro.rotation.x = -est.giro;
-    if (w.userData.delantera) w.rotation.y = THREE.MathUtils.clamp(k * 9 - est.deriva * 0.8, -0.5, 0.5);
+    if (w.userData.delantera) w.rotation.y = dirRueda;
   }
   // polvo detras de las ruedas traseras, mas denso al derrapar
-  const fuerza = Math.min(1, est.v / 25 + Math.abs(est.deriva) * 2);
+  const fuerza = Math.min(1, Math.abs(est.v) / 25 + Math.abs(est.deriva) * 2);
   const n = Math.round(fuerza * (MOVIL ? 1 : 2));
   mezcla(i, (b) => b.camino, cC);
   for (let e = 0; e < n; e++) {
@@ -537,7 +603,7 @@ function avanzar(dt) {
 }
 
 function moverCamara(dt, inmediato) {
-  const h = interp(T.h, est.s);
+  const h = est.rumbo;
   const f = v3.set(Math.sin(h), 0, Math.cos(h));
   const [atras, alto, mira] = camara === 0 ? [9.5, 3.6, 6] : camara === 1 ? [30, 34, 10] : [-7, 1.5, -1];
   const m = camera.aspect < 1 ? (camara === 2 ? 2.2 : 1.25) : 1;      // en vertical la camara se aleja
@@ -555,7 +621,7 @@ let ultimoHud = 0;
 function hud(now) {
   if (now - ultimoHud < 120) return;
   ultimoHud = now;
-  $('vel').textContent = Math.round(est.v * 3.6);
+  $('vel').textContent = Math.round(Math.abs(est.v) * 3.6);
   $('dist').textContent = ((est.s * DS) / 1000).toFixed(2);
   const [a, b, f] = bioma(Math.floor(est.s));
   $('bioma').textContent = (f > 0.5 ? b : a).nombre;
@@ -571,10 +637,12 @@ function hud(now) {
 function iniciar() {
   for (const n of [...tramos.keys()]) quitarTramo(n);
   reiniciarTrazado();
-  Object.assign(est, { s: 6, v: 0, lat: 0, deriva: 0, rolido: 0 });
+  Object.assign(est, { s: 6, v: 0, lat: 0, deriva: 0, rolido: 0, rumbo: 0 });
+  Object.assign(man, { x: 0, z: 0, h: 0, hv: 0, v: 0, st: 0 });
   polvo.vida.fill(0);
   polvo.col.fill(0);
   asegurar(120);
+  if (man.on) alCamino();
   actualizarTramos(0, 99);
   avanzar(0);
   moverCamara(0, true);
@@ -588,6 +656,22 @@ $('cam').addEventListener('click', () => { camara = (camara + 1) % 3; moverCamar
 function setPausa(v) { pausa = v; $('pausa').textContent = pausa ? 'Reanudar' : 'Pausar'; }
 $('pausa').addEventListener('click', () => setPausa(!pausa));
 setPausa(pausa);
+$('modo').addEventListener('click', () => { setManual(!man.on); $('modo').blur(); });
+const TECLAS = { ArrowLeft: 'izq', a: 'izq', ArrowRight: 'der', d: 'der', ArrowUp: 'acel', w: 'acel', ArrowDown: 'freno', s: 'freno', ' ': 'freno' };
+const tecla = (e, v) => {
+  const k = TECLAS[e.key.length === 1 ? e.key.toLowerCase() : e.key];
+  if (!man.on || e.target.tagName === 'INPUT') return;
+  if (k) { ctl[k] = v; e.preventDefault(); }
+  if (v && e.key.toLowerCase() === 'r') alCamino();
+};
+window.addEventListener('keydown', (e) => tecla(e, 1));
+window.addEventListener('keyup', (e) => tecla(e, 0));
+for (const b of document.querySelectorAll('#pad button')) {
+  const k = b.dataset.k;
+  const set = (v) => (e) => { e.preventDefault(); if (k === 'r') { if (v) alCamino(); } else ctl[k] = v; };
+  b.addEventListener('pointerdown', set(1));
+  for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, set(0));
+}
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
@@ -652,7 +736,7 @@ new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('./models/rally_car
   $('estado').style.display = 'none';
   renderer.setAnimationLoop(bucle);
   window.__rallyListo = true;
-  window.__rally = { est, T, N, aplicar, salto(s2, v = 30) { est.s = s2; est.v = v; avanzar(0); moverCamara(0, true); cadena.saltar(); }, notas: () => notas, lagos: () => lagos, cielo: () => cielo && { giro: cielo.giro, el: cielo.elevacion, sol: cielo.sol.toArray() }, luz: () => ({ cast: sol.castShadow, pos: sol.position.toArray(), int: sol.intensity }) };
+  window.__rally = { est, T, N, aplicar, man, ctl, salto(s2, v = 30) { est.s = s2; est.v = v; avanzar(0); moverCamara(0, true); cadena.saltar(); }, notas: () => notas, lagos: () => lagos, cielo: () => cielo && { giro: cielo.giro, el: cielo.elevacion, sol: cielo.sol.toArray() }, luz: () => ({ cast: sol.castShadow, pos: sol.position.toArray(), int: sol.intensity }) };
 }).catch((err) => {
   $('estado').textContent = 'No se pudo cargar el auto. Sirva la carpeta por HTTP (ver README).';
   console.error(err);

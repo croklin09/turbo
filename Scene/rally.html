@@ -37,6 +37,16 @@
   #fx input { margin-top: 3px; accent-color: var(--acc); }
   #fx b { font-weight: 600; display: block; }
   #fx small { color: var(--mut); }
+  #pad, #ayuda { display: none; }
+  body.manual #ritmoL { display: none; }
+  body.manual #ayuda { display: block; bottom: 14px; right: 12px; color: var(--mut); }
+  #pad { position: fixed; left: 12px; right: 12px; bottom: 160px; justify-content: space-between; align-items: flex-end;
+    pointer-events: none; }
+  #pad div { display: flex; gap: 10px; }
+  #pad button { pointer-events: auto; width: 68px; height: 68px; border-radius: 50%; font-size: 24px; background: var(--panel);
+    touch-action: none; user-select: none; -webkit-user-select: none; }
+  #pad button.chico { width: 48px; height: 48px; font-size: 20px; }
+  @media (pointer: coarse) { body.manual #pad { display: flex; } body.manual #ayuda { display: none; } }
   #estado { position: fixed; inset: 0; display: grid; place-items: center; background: #14171c; z-index: 5; }
   @media (max-width: 640px) {
     #notas { top: auto; bottom: 74px; min-width: 0; width: calc(100vw - 24px); }
@@ -54,6 +64,7 @@
   <label>Semilla <input type="number" id="semilla" min="1" inputmode="numeric" aria-label="Semilla del tramo"></label>
   <button id="nuevo">Nuevo tramo</button>
   <button id="cam">Cámara</button>
+  <button id="modo" aria-pressed="false">Manejar</button>
   <button id="pausa">Pausar</button>
   <button id="fxBtn" aria-expanded="false" aria-controls="fx">Efectos</button>
   <label id="ritmoL"><span>Ritmo</span> <input type="range" id="ritmo" min="40" max="130" value="100" aria-label="Ritmo del piloto"></label>
@@ -66,6 +77,12 @@
   <svg id="flecha" viewBox="0 0 34 34"><path d="M17 29V6M8 15l9-9 9 9"/></svg>
   <div><div id="notaA"></div><div id="notaS"></div></div>
 </div>
+<div id="pad" aria-label="Controles de manejo">
+  <div><button data-k="izq" aria-label="Girar a la izquierda">◀</button><button data-k="der" aria-label="Girar a la derecha">▶</button></div>
+  <button data-k="r" aria-label="Volver al camino" class="chico">↺</button>
+  <div><button data-k="freno" aria-label="Frenar">▼</button><button data-k="acel" aria-label="Acelerar">▲</button></div>
+</div>
+<div id="ayuda" class="card">← → girar · ↑ acelerar · ↓ frenar · R volver al camino</div>
 <div id="datos" class="card">
   <div><b id="vel">0</b> <span>km/h</span></div>
   <div><b id="dist">0.00</b> <span>km</span></div>
