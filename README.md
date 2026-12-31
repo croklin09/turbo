@@ -94,3 +94,21 @@ semilla. Fuente en `Scene/src/rally.js`, empaquetado a `Scene/rally.js` con `npm
   dificultad creciente, polvo y tres camaras. La semilla va en la URL (`#s=4242`) y repite el tramo.
 - El piloto es automatico: frena segun la curvatura que viene y busca el vertice. No hay fisica de
   colision ni conduccion manual.
+
+### Auto y tecnicas tomadas de `rally/`
+
+La carpeta `rally/` es el material de referencia subido al repo ("doce prompts para que un juego se vea
+real", con su codigo y `finished-game.html`). De ahi salen:
+
+- El auto: `car.glb` extraido de `finished-game.html`, comprimido a `Scene/models/rally_car.glb`, con la
+  tabla de materiales y las medidas de ruedas de `rally/car.js`.
+- El cielo: `Scene/tex/sky.hdr` y `sky.webp`, extraidos del mismo archivo.
+- Las doce tecnicas, cada una con su interruptor en el boton "Efectos" (`Scene/src/rally_fx.js`):
+  ruido procedural, mapas de normales y de rugosidad generados en canvas, oclusion ambiental, cielo HDRI,
+  sombras suaves, reflexion planar en lagos, dispersion subsuperficial en la nieve, particulas, luz
+  volumetrica de faros y sol, desenfoque de movimiento y gradacion de color.
+
+Son versiones reducidas, escritas para este tramo: no hay resplandor (bloom), la niebla no usa el mapa
+de sombras (no hay rayos entre arboles), el espejo no mezcla por angulo ni tiene grietas, y las particulas
+siguen siendo el polvo simple. En celular arrancan apagadas las cuatro mas caras, y en cualquier equipo
+se apagan solas si baja de ~35 fps (`?fijo` en la URL lo evita).

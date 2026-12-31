@@ -31,10 +31,17 @@
   #datos { bottom: 14px; left: 12px; display: flex; gap: 16px; align-items: baseline; font-variant-numeric: tabular-nums; }
   #datos b { font-size: 26px; }
   #datos span { color: var(--mut); }
+  #fx { top: 70px; left: 12px; width: 280px; max-height: calc(100vh - 170px); overflow: auto; }
+  #fx h2 { margin: 0 0 6px; font-size: 13px; color: var(--mut); font-weight: 600; }
+  #fx label { align-items: flex-start; gap: 8px; padding: 4px 0; color: var(--txt); cursor: pointer; }
+  #fx input { margin-top: 3px; accent-color: var(--acc); }
+  #fx b { font-weight: 600; display: block; }
+  #fx small { color: var(--mut); }
   #estado { position: fixed; inset: 0; display: grid; place-items: center; background: #14171c; z-index: 5; }
   @media (max-width: 640px) {
     #notas { top: auto; bottom: 74px; min-width: 0; width: calc(100vw - 24px); }
     #ritmoL span { display: none; }
+    #fx { top: 152px; max-height: calc(100vh - 330px); }
   }
 </style>
 <link rel="preload" href="./models/rally_car.glb" as="fetch" type="model/gltf-binary" crossorigin>
@@ -48,7 +55,12 @@
   <button id="nuevo">Nuevo tramo</button>
   <button id="cam">Cámara</button>
   <button id="pausa">Pausar</button>
+  <button id="fxBtn" aria-expanded="false" aria-controls="fx">Efectos</button>
   <label id="ritmoL"><span>Ritmo</span> <input type="range" id="ritmo" min="40" max="130" value="100" aria-label="Ritmo del piloto"></label>
+</div>
+<div id="fx" class="card" hidden>
+  <h2>Doce técnicas</h2>
+  <div id="fxLista"></div>
 </div>
 <div id="notas" class="card" aria-live="off">
   <svg id="flecha" viewBox="0 0 34 34"><path d="M17 29V6M8 15l9-9 9 9"/></svg>

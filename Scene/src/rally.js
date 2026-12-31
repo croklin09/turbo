@@ -3,9 +3,13 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { Reflector } from 'three/addons/objects/Reflector.js';
+import { N, PALABRAS, BALDOSA, texturasSuelo, cargarCielo, crearCadena } from './rally_fx.js';
 
 const $ = (id) => document.getElementById(id);
 const MOVIL = window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 720;
+const FIJO = /fijo/.test(location.search);      // ?fijo: no se apagan efectos aunque el equipo vaya lento
+if (MOVIL) for (const k of [4, 7, 10, 11]) N[k] = 0;
 
 // --- Semilla ---------------------------------------------------------------------
 const leerSemilla = () => {
@@ -36,6 +40,7 @@ function vnoise(x, z) {
   return a + (b - a) * fx + (c - a) * fz + (a - b - c + d) * fx * fz;
 }
 function relieve(x, z) {
+  if (!N[1]) return 12;                                   // 1: sin ruido el terreno es una hoja plana
   let h = 0, amp = 22, f = 1 / 260;
   for (let o = 0; o < 4; o++) { h += vnoise(x * f, z * f) * amp; amp *= 0.45; f *= 2.1; }
   return h;
@@ -49,17 +54,25 @@ const CLASES = [[26, 1], [38, 2], [55, 3], [80, 4], [120, 5], [200, 6]];   // ra
 const T = { x: [], z: [], h: [], k: [], raw: [], y: [] };
 let gen;
 let notas;
+let lagos;
 
 function reiniciarTrazado() {
   rng = mulberry(SEED);
   for (const k of Object.keys(T)) T[k].length = 0;
-  gen = { x: 0, z: 0, h: 0, k: 0, kt: 0, rem: 40, curva: false };
+  gen = { x: 0, z: 0, h: 0, k: 0, kt: 0, rem: 40, curva: false, ultLago: -500, plano: null, planoV: 0 };
   notas = [{ i: 0, texto: 'Largada' }];
+  lagos = [];
 }
 
 function siguientePieza() {
   const i = T.x.length;
   const dif = Math.min(1, (i * DS) / 6000);                 // dificultad progresiva
+  if (i * DS - gen.ultLago > 900 && rng() < 0.5) {           // lago: recta a nivel sobre un terraplen
+    Object.assign(gen, { kt: 0, rem: 140, curva: true, ultLago: i * DS, plano: [i + 10, i + 130] });
+    lagos.push({ a: i + 25, b: i + 115 });
+    notas.push({ i: i + 25, texto: 'Lago' });
+    return;
+  }
   if (gen.curva && rng() < 0.55) {
     const len = 30 + rng() * (130 - 60 * dif);
     Object.assign(gen, { kt: 0, rem: Math.round(len / DS), curva: false });
@@ -88,7 +101,13 @@ function asegurar(n) {
     gen.x += Math.sin(gen.h) * DS;
     gen.z += Math.cos(gen.h) * DS;
     T.x.push(gen.x); T.z.push(gen.z); T.h.push(gen.h); T.k.push(gen.k);
-    T.raw.push(relieve(gen.x, gen.z));
+    let r = relieve(gen.x, gen.z);
+    const idx = T.raw.length;
+    if (gen.plano && idx >= gen.plano[0] && idx <= gen.plano[1]) {
+      if (idx === gen.plano[0]) gen.planoV = T.raw[idx - 1];
+      r = gen.planoV;
+    }
+    T.raw.push(r);
   }
   for (let i = T.y.length; i <= n; i++) {
     let s = 0, c = 0;
@@ -96,6 +115,11 @@ function asegurar(n) {
     T.y.push(s / c);
   }
 }
+
+const lagoF = (i) => {
+  for (const l of lagos) if (i > l.a && i < l.b) return Math.min(1, (i - l.a) / 8, (l.b - i) / 8);
+  return 0;
+};
 
 // --- Biomas ----------------------------------------------------------------------
 const BIOMAS = [
@@ -111,6 +135,7 @@ function bioma(i) {
   const f = THREE.MathUtils.smoothstep(t - n, 0.8, 1);
   return [BIOMAS[n % 3], BIOMAS[(n + 1) % 3], f];
 }
+const nieve = (i) => { const [a, b, f] = bioma(i); return a.nombre === 'Nieve' ? 1 - f : b.nombre === 'Nieve' ? f : 0; };
 const mezcla = (i, campo, out) => { const [a, b, f] = bioma(i); return out.copy(campo(a)).lerp(campo(b), f); };
 
 // --- Escena ----------------------------------------------------------------------
@@ -120,29 +145,61 @@ renderer.setPixelRatio(pixelRatio);
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;          // 6: sombras suaves
 document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0xa9c7e0);
-scene.fog = new THREE.Fog(0xa9c7e0, 140, 640);
+const colorCielo = new THREE.Color(0xd3dee8);
+scene.fog = new THREE.Fog(0xd3dee8, 140, 640);
 const pmrem = new THREE.PMREMGenerator(renderer);
-scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-scene.environmentIntensity = 0.55;
+const envSala = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
 pmrem.dispose();
 const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.3, 900);
-scene.add(new THREE.HemisphereLight(0xffffff, 0x6b6253, 1.1));
+const hemi = new THREE.HemisphereLight(0xffffff, 0x6b6253, 1.1);
+scene.add(hemi);
 const sol = new THREE.DirectionalLight(0xfff1d8, 2.2);
-sol.castShadow = true;
 sol.shadow.mapSize.set(MOVIL ? 1024 : 2048, MOVIL ? 1024 : 2048);
-Object.assign(sol.shadow.camera, { left: -32, right: 32, top: 32, bottom: -32, near: 10, far: 160 });
+Object.assign(sol.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 10, far: 320 });
 sol.shadow.bias = -0.0008;
-sol.shadow.normalBias = 0.06;
+sol.shadow.normalBias = 0.08;
+sol.shadow.radius = 2.5;
 scene.add(sol, sol.target);
+const dirSol = new THREE.Vector3(35, 60, 22).normalize();
+const cadena = crearCadena(renderer, MOVIL);
+cadena.medida();
+let cielo = null;                                           // 5: se carga aparte; mientras, cielo plano
+
+function aplicarCielo() {
+  const on = N[5] && cielo;
+  scene.background = on ? cielo.fondo : colorCielo;
+  scene.environment = on ? cielo.env : envSala;
+  scene.environmentIntensity = on ? 1 : 0.55;
+  scene.backgroundRotation.y = scene.environmentRotation.y = on ? cielo.giro : 0;
+  if (on) dirSol.copy(cielo.sol); else dirSol.set(35, 60, 22).normalize();
+  sol.color.setHex(on ? 0xffc48a : 0xfff1d8);
+  sol.intensity = on ? 3.4 : 2.2;
+  hemi.intensity = on ? 0.5 : 1.1;
+  if (on) scene.fog.color.setHex(0xc9b4ac);
+  cadena.u.sunC.value.set(sol.color.r, sol.color.g, sol.color.b).multiplyScalar(sol.intensity);
+}
 
 // --- Terreno por tramos: una cinta transversal al camino ------------------------------
 const CH = 80;                                              // muestras por tramo (160 m)
 const DESP = [-90, -62, -42, -27, -16, -9.5, -6, -4.3, -ANCHO, -1.6, 0, 1.6, ANCHO, 4.3, 6, 9.5, 16, 27, 42, 62, 90];
+const TEX = texturasSuelo();
 const matTerreno = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 });
+matTerreno.normalScale.set(1.6, 1.6);
+// 8: dispersion subsuperficial barata. Las crestas de nieve a contraluz dejan pasar luz calida.
+const uSSS = { sunV: { value: new THREE.Vector3() }, sunK: { value: new THREE.Vector3() }, sss: { value: 1 } };
+matTerreno.onBeforeCompile = (sh) => {
+  Object.assign(sh.uniforms, uSSS);
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aux; varying vec2 vAux;')
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\nvAux = aux;');
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vAux; uniform vec3 sunV, sunK; uniform float sss;')
+    .replace('#include <opaque_fragment>', `float contra = pow(max(dot(-normalize(vViewPosition), sunV), 0.0), 3.0);
+outgoingLight += (sunK * 0.55 * vAux.x * contra + vec3(0.010, 0.022, 0.045) * (1.0 - contra)) * vAux.y * sss;
+#include <opaque_fragment>`);
+};
 const geoArbol = (() => {
   const pintar = (g, c) => {
     const col = new Float32Array(g.attributes.position.count * 3);
@@ -170,9 +227,10 @@ function lateral(i, d) {
 function alturaLateral(i, d, x, z) {
   const a = Math.abs(d);
   if (a <= ANCHO) return T.y[i] + 0.06 * (1 - (a / ANCHO) ** 2);       // bombeo
-  if (a <= 4.3) return T.y[i] - 0.45 * ((a - ANCHO) / (4.3 - ANCHO));  // cuneta
+  if (a <= 4.3) return T.y[i] - 0.45 * ((a - ANCHO) / (4.3 - ANCHO)) * (1 - 0.8 * lagoF(i));  // cuneta (en el lago, terraplen)
   const f = THREE.MathUtils.smoothstep(a, 6, 30);
-  return THREE.MathUtils.lerp(T.y[i] + (a < 6 ? -0.45 + 0.75 * ((a - 4.3) / 1.7) : 0.3), relieve(x, z), f);
+  const base = THREE.MathUtils.lerp(T.y[i] + (a < 6 ? -0.45 * (1 - 0.8 * lagoF(i)) + 0.75 * ((a - 4.3) / 1.7) * (1 - lagoF(i)) : 0.3), relieve(x, z), f);
+  return THREE.MathUtils.lerp(base, T.y[i] - 0.35, lagoF(i) * THREE.MathUtils.smoothstep(a, 4.6, 7));   // cuenca del lago
 }
 const punto = (i, d, out) => {
   const dd = lateral(i, d);
@@ -189,14 +247,18 @@ function crearTramo(n) {
   asegurar(i0 + CH + 8);
   const filas = CH + 1, cols = DESP.length;
   const pos = new Float32Array(filas * cols * 3), col = new Float32Array(filas * cols * 3);
+  const uv = new Float32Array(filas * cols * 2), aux = new Float32Array(filas * cols * 2);
   for (let r = 0; r < filas; r++) {
     const i = i0 + r;
     mezcla(i, (b) => b.suelo[0], cA); mezcla(i, (b) => b.suelo[1], cB); mezcla(i, (b) => b.camino, cC);
     for (let c = 0; c < cols; c++) {
       punto(i, DESP[c], v3);
       const o = (r * cols + c) * 3;
+      const a = Math.abs(DESP[c]), nv = nieve(i);
+      if (a === 6) v3.y += 0.9 * nv * (1 - lagoF(i));          // bancos de nieve a los lados
       pos.set([v3.x, v3.y, v3.z], o);
-      const a = Math.abs(DESP[c]);
+      uv.set([0.5 + DESP[c] / BALDOSA[0], (i * DS) / BALDOSA[1]], (r * cols + c) * 2);
+      aux.set([a === 6 ? 1 : a > 9 ? 0.25 : 0, nv], (r * cols + c) * 2);
       const g = vnoise(v3.x * 0.09, v3.z * 0.09);
       const out = a <= ANCHO ? cA.clone().copy(cC).multiplyScalar(0.9 + g * 0.2)
         : a <= 4.3 ? cA.clone().copy(cC).lerp(cB, 0.5).multiplyScalar(0.8)
@@ -214,6 +276,8 @@ function crearTramo(n) {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  geo.setAttribute('aux', new THREE.BufferAttribute(aux, 2));
   geo.setIndex(idx);
   geo.computeVertexNormals();
   const grupo = new THREE.Group();
@@ -238,7 +302,7 @@ function crearTramo(n) {
       punto(i, d, v3);
       const [ba, bb, f] = bioma(i);
       const b = r() < f ? bb : ba;
-      if (r() > (color ? b.densidad : b.rocas) || !lejosDelCamino(v3.x, v3.z)) continue;
+      if (r() > (color ? b.densidad : b.rocas) || !lejosDelCamino(v3.x, v3.z) || lagoF(i) > 0.05) continue;
       const s = escala[0] + r() * escala[1];
       dummy.position.copy(v3);
       dummy.position.y -= color ? 0.1 : s * 0.4;
@@ -282,6 +346,11 @@ const chasis = new THREE.Group();    // cabeceo y rolido
 auto.add(chasis);
 scene.add(auto);
 const ruedas = [];
+const matsAuto = [];
+const faro = new THREE.SpotLight(0xffe2b8, 0, 70, 0.5, 0.7, 2);
+faro.position.set(0, 0.8, -1.9);
+faro.target.position.set(0, 0, -22);
+chasis.add(faro, faro.target);
 // Medidas y materiales del auto de rally/car.js: el GLB trae solo geometria, nombrada pieza_material
 const WR = 0.335, WZ = [1.23, -1.27], WX = 0.805, DORSAL = 'n56';
 const P = { paint: ['#ee7a10', 0.24, 0, 1], white: ['#eceae4', 0.32, 0, 0.6], black: ['#15161a', 0.58, 0, 0],
@@ -299,6 +368,8 @@ function armarAuto(gltf) {
     const [color, roughness, metalness, clearcoat] = P[k] || P.ink;
     const m = new THREE.MeshPhysicalMaterial({ color, roughness, metalness, clearcoat, clearcoatRoughness: 0.1 });
     if (EMISION[k]) { m.emissive.setHex(EMISION[k][0]); m.emissiveIntensity = EMISION[k][1]; }
+    m.userData = { roughness, metalness, clearcoat };
+    matsAuto.push(m);
     return (mats[k] = m);
   };
   const malla = (k, m) => {
@@ -326,6 +397,34 @@ function armarAuto(gltf) {
       ruedas.push(rueda);
     }
   }
+}
+
+// --- Lago: espejo planar (7) o, apagado, una placa lisa ---------------------------------
+const espejo = new Reflector(new THREE.PlaneGeometry(1, 1), { clipBias: 0.003, color: 0x93a3b0,
+  textureWidth: MOVIL ? 512 : 1024, textureHeight: MOVIL ? 512 : 1024 });
+const hielo = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshStandardMaterial({ color: 0x8e9eab, roughness: 0.25 }));
+hielo.receiveShadow = true;
+espejo.visible = hielo.visible = false;
+scene.add(espejo, hielo);
+
+// --- Interruptores de las doce tecnicas -------------------------------------------------
+function aplicar() {
+  matTerreno.normalMap = N[2] ? TEX.normal : null;
+  matTerreno.roughnessMap = N[3] ? TEX.rugosidad : null;
+  matTerreno.roughness = N[3] ? 1 : 0.95;
+  matTerreno.needsUpdate = true;
+  for (const m of matsAuto) {
+    m.roughness = N[3] ? m.userData.roughness : 0.9;
+    m.metalness = N[3] ? m.userData.metalness : 0;
+    m.clearcoat = N[3] ? m.userData.clearcoat : 0;
+  }
+  sol.castShadow = !!N[6];
+  uSSS.sss.value = N[8];
+  nube.visible = !!N[9];
+  faro.intensity = N[10] ? 320 : 0;
+  aplicarCielo();
+  cadena.saltar();
+  PALABRAS.forEach((_, k) => { const e = $(`fx${k + 1}`); if (e) e.checked = !!N[k + 1]; });
 }
 
 // --- Polvo -----------------------------------------------------------------------
@@ -417,10 +516,23 @@ function avanzar(dt) {
     emitir(v3, cC, fuerza);
   }
   mezcla(i, (b) => b.cielo, cA);
-  scene.background.copy(cA);
-  scene.fog.color.copy(cA);
-  sol.position.copy(pAuto).add(v3.set(35, 60, 22));
+  colorCielo.copy(cA);
+  if (!(N[5] && cielo)) scene.fog.color.copy(cA);
+  sol.position.copy(pAuto).addScaledVector(dirSol, 130);
   sol.target.position.copy(pAuto);
+  // 7: el espejo se coloca sobre el lago mas cercano
+  const l = lagos.find((q) => q.b > est.s - 40);
+  const hay = !!l && l.a < est.s + 500 && T.y.length > l.b;
+  if (hay) {
+    const m = Math.floor((l.a + l.b) / 2);
+    for (const o of [espejo, hielo]) {
+      o.position.set(T.x[m], T.y[m] - 0.2, T.z[m]);
+      o.rotation.set(-Math.PI / 2, T.h[m], 0, 'YXZ');
+      o.scale.set(180, (l.b - l.a + 6) * DS, 1);
+    }
+  }
+  espejo.visible = hay && !!N[7];
+  hielo.visible = hay && !N[7];
   actualizarTramos(Math.floor(est.s / CH));
 }
 
@@ -466,12 +578,13 @@ function iniciar() {
   actualizarTramos(0, 99);
   avanzar(0);
   moverCamara(0, true);
+  cadena.saltar();
   $('semilla').value = SEED;
   history.replaceState(null, '', `#s=${SEED}`);
 }
 $('nuevo').addEventListener('click', () => { SEED = Math.floor(Math.random() * 90000) + 10000; iniciar(); });
 $('semilla').addEventListener('change', (e) => { SEED = Math.abs(parseInt(e.target.value, 10)) || 1; iniciar(); });
-$('cam').addEventListener('click', () => { camara = (camara + 1) % 3; moverCamara(0, true); });
+$('cam').addEventListener('click', () => { camara = (camara + 1) % 3; moverCamara(0, true); cadena.saltar(); });
 function setPausa(v) { pausa = v; $('pausa').textContent = pausa ? 'Reanudar' : 'Pausar'; }
 $('pausa').addEventListener('click', () => setPausa(!pausa));
 setPausa(pausa);
@@ -479,6 +592,7 @@ window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
+  cadena.medida();
 });
 
 const clock = new THREE.Clock();
@@ -488,25 +602,57 @@ function bucle(now) {
   if (!pausa) { avanzar(dt); moverPolvo(dt); }
   moverCamara(dt, false);
   hud(now);
-  renderer.render(scene, camera);
-  // si el equipo no llega a ~40 fps se baja la resolucion interna y luego las sombras
+  // datos para las pasadas de imagen y la nieve
+  uSSS.sunV.value.copy(dirSol).transformDirection(camera.matrixWorldInverse);
+  uSSS.sunK.value.set(sol.color.r, sol.color.g, sol.color.b).multiplyScalar(sol.intensity);
+  if (cadena.activa()) {
+    const u = cadena.u;
+    u.car.value.copy(pAuto).y += 0.8;
+    u.gy.value = pAuto.y;
+    u.sunD.value.copy(dirSol);
+    u.fogC.value.set(scene.fog.color.r, scene.fog.color.g, scene.fog.color.b).multiplyScalar(0.55);
+    u.lampP.value[0].set(0.6, 0.72, -1.95); u.lampP.value[1].set(-0.6, 0.72, -1.95);
+    for (const q of u.lampP.value) chasis.localToWorld(q);
+    u.lampD.value.set(0, -0.07, -1).normalize().transformDirection(chasis.matrixWorld);
+    u.mb.value = Math.min(1, 0.0167 / Math.max(dt, 0.001)) * 0.55;   // el rastro no crece si bajan los fps
+    cadena.dibujar(scene, camera);
+  } else {
+    renderer.render(scene, camera);
+  }
+  // si el equipo no llega a ~35 fps se baja la resolucion interna y luego se apagan los efectos mas caros
   lentoAcc += dt;
   if (++lentoN >= 60) {
-    if (lentoAcc / lentoN > 0.025) {
-      if (pixelRatio > 1) renderer.setPixelRatio(pixelRatio = Math.max(1, pixelRatio - 0.25));
-      else sol.castShadow = false;
+    if (!FIJO && lentoAcc / lentoN > 0.028) {
+      if (pixelRatio > 1) { renderer.setPixelRatio(pixelRatio = Math.max(1, pixelRatio - 0.25)); cadena.medida(); }
+      else { const k = [10, 4, 11, 7, 6].find((q) => N[q]); if (k) { N[k] = 0; aplicar(); } }
     }
     lentoAcc = lentoN = 0;
   }
 }
 
+$('fxLista').innerHTML = PALABRAS.map(([n, d], k) =>
+  `<label><input type="checkbox" id="fx${k + 1}" data-k="${k + 1}"><span><b>${k + 1}. ${n}</b><small>${d}</small></span></label>`).join('');
+$('fxLista').addEventListener('change', (e) => {
+  const k = Number(e.target.dataset.k);
+  N[k] = e.target.checked ? 1 : 0;
+  if (k === 1) iniciar();
+  aplicar();
+});
+$('fxBtn').addEventListener('click', () => {
+  const abierto = $('fx').hidden;
+  $('fx').hidden = !abierto;
+  $('fxBtn').setAttribute('aria-expanded', String(abierto));
+});
+
 new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('./models/rally_car.glb').then((gltf) => {
   armarAuto(gltf);
+  aplicar();
   iniciar();
+  cargarCielo(renderer, Math.PI / 2 - 0.5).then((c) => { cielo = c; aplicarCielo(); }).catch((e) => console.warn('cielo', e));
   $('estado').style.display = 'none';
   renderer.setAnimationLoop(bucle);
   window.__rallyListo = true;
-  window.__rally = { est, T, notas: () => notas };
+  window.__rally = { est, T, N, aplicar, salto(s2, v = 30) { est.s = s2; est.v = v; avanzar(0); moverCamara(0, true); cadena.saltar(); }, notas: () => notas, lagos: () => lagos, cielo: () => cielo && { giro: cielo.giro, el: cielo.elevacion, sol: cielo.sol.toArray() }, luz: () => ({ cast: sol.castShadow, pos: sol.position.toArray(), int: sol.intensity }) };
 }).catch((err) => {
   $('estado').textContent = 'No se pudo cargar el auto. Sirva la carpeta por HTTP (ver README).';
   console.error(err);
