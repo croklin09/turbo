@@ -99,9 +99,9 @@ function asegurar(n) {
 
 // --- Biomas ----------------------------------------------------------------------
 const BIOMAS = [
+  { nombre: 'Nieve', suelo: [0xeef2f5, 0xcfd9df], camino: 0xb7b0a6, cielo: 0xd3dee8, arbol: 0x2b4a3d, densidad: 0.7, rocas: 0.4 },
   { nombre: 'Bosque', suelo: [0x4f6e3b, 0x73823f], camino: 0x9c8567, cielo: 0xa9c7e0, arbol: 0x2f5d34, densidad: 1, rocas: 0.25 },
   { nombre: 'Desierto', suelo: [0xc9a66b, 0xb58a52], camino: 0xdcc094, cielo: 0xead6ae, arbol: 0x7b8a4a, densidad: 0.12, rocas: 1 },
-  { nombre: 'Nieve', suelo: [0xeef2f5, 0xcfd9df], camino: 0xb7b0a6, cielo: 0xd3dee8, arbol: 0x2b4a3d, densidad: 0.7, rocas: 0.4 },
 ].map((b) => ({ ...b, suelo: b.suelo.map((c) => new THREE.Color(c)), camino: new THREE.Color(b.camino),
   cielo: new THREE.Color(b.cielo), arbol: new THREE.Color(b.arbol) }));
 const LARGO_BIOMA = 1400;
@@ -282,7 +282,51 @@ const chasis = new THREE.Group();    // cabeceo y rolido
 auto.add(chasis);
 scene.add(auto);
 const ruedas = [];
-let radioRueda = 0.325;
+// Medidas y materiales del auto de rally/car.js: el GLB trae solo geometria, nombrada pieza_material
+const WR = 0.335, WZ = [1.23, -1.27], WX = 0.805, DORSAL = 'n56';
+const P = { paint: ['#ee7a10', 0.24, 0, 1], white: ['#eceae4', 0.32, 0, 0.6], black: ['#15161a', 0.58, 0, 0],
+  glass: ['#0a0f16', 0.05, 0, 1], steel: ['#b4b8bd', 0.24, 1, 0], dark: ['#0b0b0d', 0.92, 0, 0],
+  rubber: ['#17181a', 0.86, 0, 0], rim: ['#e2dfd8', 0.36, 0.15, 0.3], red: ['#a80f0b', 0.12, 0, 0.8],
+  amber: ['#d9730c', 0.12, 0, 0.8], clear: ['#cdd2d6', 0.10, 0, 0.8], flap: ['#d2cec4', 0.75, 0, 0],
+  ink: ['#101012', 0.5, 0, 0], stud: ['#c9ccd0', 0.22, 1, 0], tail: ['#ff2a1c', 0.3, 0, 0], lamp: ['#fff3da', 0.2, 0, 0] };
+const EMISION = { tail: [0xff2a1c, 2.5], lamp: [0xfff3da, 3], red: [0xa80f0b, 0.4] };
+function armarAuto(gltf) {
+  const partes = {}, mats = {};
+  gltf.scene.updateMatrixWorld(true);
+  gltf.scene.traverse((o) => { if (o.isMesh) partes[o.name.replace(/\.\d+$/, '')] = o; });
+  const mat = (k) => {
+    if (mats[k]) return mats[k];
+    const [color, roughness, metalness, clearcoat] = P[k] || P.ink;
+    const m = new THREE.MeshPhysicalMaterial({ color, roughness, metalness, clearcoat, clearcoatRoughness: 0.1 });
+    if (EMISION[k]) { m.emissive.setHex(EMISION[k][0]); m.emissiveIntensity = EMISION[k][1]; }
+    return (mats[k] = m);
+  };
+  const malla = (k, m) => {
+    const o = new THREE.Mesh(partes[k].geometry, mat(m));
+    o.applyMatrix4(partes[k].matrixWorld);          // la compresion deja la escala en el nodo
+    o.castShadow = m !== 'glass';
+    o.receiveShadow = true;
+    return o;
+  };
+  for (const k of Object.keys(partes)) {
+    const [pieza, m] = k.split('_');
+    if (pieza !== 'car' || (/^n\d+$/.test(m) && m !== DORSAL)) continue;
+    chasis.add(malla(k, /^n\d+$/.test(m) ? 'ink' : m));
+  }
+  for (const z of WZ) {
+    for (const lado of [1, -1]) {
+      const rueda = new THREE.Group(), giro = new THREE.Group(), interior = new THREE.Group();
+      for (const k of Object.keys(partes)) if (k.startsWith('wheel_')) interior.add(malla(k, k.split('_')[1]));
+      interior.rotation.z = -lado * Math.PI / 2;
+      giro.add(interior);
+      rueda.add(giro);
+      rueda.position.set(lado * WX, WR, z);
+      rueda.userData = { giro, delantera: z < 0 };
+      chasis.add(rueda);
+      ruedas.push(rueda);
+    }
+  }
+}
 
 // --- Polvo -----------------------------------------------------------------------
 const NP = MOVIL ? 140 : 260;
@@ -356,20 +400,20 @@ function avanzar(dt) {
   const y = interp(T.y, est.s);
   pAuto.set(interp(T.x, est.s) + Math.cos(h) * est.lat, y + 0.05, interp(T.z, est.s) - Math.sin(h) * est.lat);
   auto.position.copy(pAuto);
-  auto.rotation.y = h + est.deriva + Math.PI / 2;
-  chasis.rotation.z = -Math.atan((T.y[i + 1] - T.y[i]) / DS);
-  chasis.rotation.x = est.rolido;
-  est.giro += (est.v * dt) / radioRueda;
+  auto.rotation.y = h + est.deriva + Math.PI;                       // el frente del modelo mira a -Z
+  chasis.rotation.x = Math.atan((T.y[i + 1] - T.y[i]) / DS);
+  chasis.rotation.z = est.rolido;
+  est.giro += (est.v * dt) / WR;
   for (const w of ruedas) {
-    w.rotation.z = est.giro;
-    if (w.name.includes('_D')) w.rotation.y = THREE.MathUtils.clamp(k * 9 - est.deriva * 0.8, -0.5, 0.5);
+    w.userData.giro.rotation.x = -est.giro;
+    if (w.userData.delantera) w.rotation.y = THREE.MathUtils.clamp(k * 9 - est.deriva * 0.8, -0.5, 0.5);
   }
   // polvo detras de las ruedas traseras, mas denso al derrapar
   const fuerza = Math.min(1, est.v / 25 + Math.abs(est.deriva) * 2);
   const n = Math.round(fuerza * (MOVIL ? 1 : 2));
   mezcla(i, (b) => b.camino, cC);
   for (let e = 0; e < n; e++) {
-    v3.set(1.3, 0, (e % 2 ? 0.75 : -0.75)).applyQuaternion(auto.quaternion).add(pAuto);
+    v3.set(e % 2 ? WX : -WX, 0, WZ[0]).applyQuaternion(auto.quaternion).add(pAuto);
     emitir(v3, cC, fuerza);
   }
   mezcla(i, (b) => b.cielo, cA);
@@ -456,14 +500,8 @@ function bucle(now) {
   }
 }
 
-new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('./models/gr_yaris_rally.glb').then((gltf) => {
-  const meta = JSON.parse(gltf.scene.userData.meta || '{}');
-  radioRueda = meta.radio_rueda || radioRueda;
-  gltf.scene.traverse((o) => {
-    if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; }
-    if (o.name.startsWith('Rueda_')) { o.rotation.order = 'YXZ'; ruedas.push(o); }
-  });
-  chasis.add(gltf.scene);
+new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('./models/rally_car.glb').then((gltf) => {
+  armarAuto(gltf);
   iniciar();
   $('estado').style.display = 'none';
   renderer.setAnimationLoop(bucle);
