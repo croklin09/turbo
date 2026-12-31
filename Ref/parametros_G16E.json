@@ -1,0 +1,30 @@
+{
+  "motor": "Toyota G16E-GTS (1.6 turbo, GR Yaris / GR Corolla)",
+  "archivo": "motor_G16E",
+  "confirmado": {
+    "cilindros": 3,
+    "disposicion": "en linea",
+    "cilindrada_cc": 1618,
+    "diametro_mm": 87.5,
+    "carrera_mm": 89.7,
+    "compresion": "10.5:1",
+    "potencia": "192-200 kW (261-272 CV) segun mercado, version 2020",
+    "torque_nm": "360-370 segun mercado, version 2020",
+    "valvulas_por_cilindro": 4,
+    "distribucion": "DOHC, cadena",
+    "inyeccion": "D-4ST: directa + en conducto",
+    "turbo": "monoentrada, rodamientos de bolas, integrado al colector de escape"
+  },
+  "no_confirmado": {
+    "orden_encendido": [1, 2, 3],
+    "eje_balanceo": "se modela uno; no se hallo fuente que lo detalle"
+  },
+  "asumido_para_modelado": {
+    "distancia_entre_cilindros_mm": 96.0,
+    "longitud_biela_mm": 140.0,
+    "altura_compresion_piston_mm": 30.0,
+    "radio_munon_bancada_mm": 24.0,
+    "radio_munon_biela_mm": 21.0,
+    "largo_bloque_mm": 320.0
+  }
+}

@@ -1,5 +1,6 @@
 {
   "motor": "GM L3T (Ecotec 1.3 Turbo, familia CSS / E-Turbo)",
+  "archivo": "motor_L3T",
   "confirmado": {
     "cilindros": 3,
     "disposicion": "en linea",
@@ -18,7 +19,11 @@
     "eje_balanceo": "uno, interno al bloque"
   },
   "no_confirmado": {
-    "orden_encendido": [1, 2, 3]
+    "orden_encendido": [
+      1,
+      2,
+      3
+    ]
   },
   "asumido_para_modelado": {
     "distancia_entre_cilindros_mm": 86.0,

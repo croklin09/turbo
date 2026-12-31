@@ -1,6 +1,6 @@
-# turbo - Motor GM L3T 1.3 Turbo (3 cilindros)
+# turbo - Motor Toyota G16E-GTS 1.6 Turbo y GR Yaris de rally
 
-Modelo geometrico parametrico del motor GM L3T (Ecotec 1.3 Turbo, 3 cilindros en linea),
+Modelo geometrico parametrico del motor Toyota G16E-GTS (1.6 turbo, 3 cilindros en linea; antes GM L3T 1.3),
 construido con Blender y visualizado con three.js / WebGL.
 
 ![Vista en corte](Ref/capturas/corte.png)
@@ -8,8 +8,8 @@ construido con Blender y visualizado con three.js / WebGL.
 | Carpeta | Contenido |
 |---|---|
 | `Ref/` | Documentacion tecnica, fuentes, parametros de modelado (`parametros.json`) y capturas |
-| `Blender/` | `build_engine.py` (genera la geometria) y `motor_L3T.blend` |
-| `Scene/` | Visor three.js: `index.html`, `app.js` (empaquetado), `src/main.js` (fuente), `models/motor_L3T.glb` |
+| `Blender/` | `build_engine.py` (genera la geometria) y `motor_G16E.blend` |
+| `Scene/` | Visor three.js: `index.html`, `app.js` (empaquetado), `src/main.js` (fuente), `models/motor_G16E.glb` |
 
 ## Ver la escena
 
@@ -50,7 +50,7 @@ Modelo (editar `Ref/parametros.json` y ejecutar; tambien sirve `pip install bpy`
 blender --background --python Blender/build_engine.py
 ```
 
-Genera `Blender/motor_L3T.blend` y `Scene/models/motor_L3T.glb` (soldado, remuestreado y
+Genera `Blender/motor_G16E.blend` y `Scene/models/motor_G16E.glb` (soldado, remuestreado y
 comprimido con meshopt). Visor (tras editar `Scene/src/main.js`):
 
 ```bash
@@ -79,4 +79,4 @@ El auto se genera con `python Blender/build_car.py` a partir de `Ref/auto_parame
 publica en `Scene/models/gr_yaris_rally.glb`. `Blender/geo.py` contiene las utilidades de geometría
 compartidas por ambos scripts. Fuentes y supuestos: `Ref/auto.md`.
 
-Nota: el motor del visor es el GM L3T 1.3; el GR Yaris monta el G16E-GTS 1.6 (también 3 cilindros turbo).
+El motor del visor es el G16E-GTS del propio GR Yaris (`Ref/motor_G16E.md`). El GM L3T anterior se regenera con `MOTOR=L3T python Blender/build_engine.py`.

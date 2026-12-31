@@ -1,10 +1,11 @@
-"""Construye el motor GM L3T 1.3 Turbo (3 cilindros) como geometria parametrica.
+"""Construye un motor de 3 cilindros turbo como geometria parametrica (por defecto Toyota G16E-GTS).
 
 Uso (Blender 4.2+ o modulo bpy):
     blender --background --python Blender/build_engine.py
-    python Blender/build_engine.py
+    python Blender/build_engine.py            # Toyota G16E-GTS
+    MOTOR=L3T python Blender/build_engine.py  # GM L3T 1.3
 
-Lee Ref/parametros.json, genera Blender/motor_L3T.blend y Scene/models/motor_L3T.glb.
+Lee Ref/parametros_<MOTOR>.json y genera Blender/<archivo>.blend y Scene/models/<archivo>.glb.
 Ejes: X = cigueñal (-X distribucion, +X volante), -Y admision, +Y escape, Z vertical.
 """
 import json
@@ -16,7 +17,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from geo import ROOT, Matrix, Part, Vector, exportar, hull_loop, nueva_escena  # noqa: E402
 
-with open(os.path.join(ROOT, "Ref", "parametros.json"), encoding="utf-8") as fh:
+with open(os.path.join(ROOT, "Ref", f"parametros_{os.environ.get('MOTOR', 'G16E')}.json"), encoding="utf-8") as fh:
     PRM = json.load(fh)
 
 MM = 0.001
@@ -78,14 +79,14 @@ for sy in (1, -1):
     prof = [(0.088, -0.065), (0.088, 0.066), (WALL_UP, 0.094), (WALL_UP, DECK),
             (BORE / 2 + 0.0008, DECK), (BORE / 2 + 0.0008, 0.082), (0.076, 0.058), (0.076, -0.065)]
     p.prism_x([(sy * y, z) for (y, z) in prof], -HALF, HALF, "aluminio")
-    for x in (-0.129, -0.086, -0.043, 0.0, 0.043, 0.086, 0.129):                      # nervios
+    for x in (-1.5 * S, -S, -S / 2, 0.0, S / 2, S, 1.5 * S):                      # nervios
         p.box((x, sy * (WALL_UP + 0.003), (0.100 + DECK) / 2), (0.005, 0.006, DECK - 0.106), "aluminio")
     p.box((0, sy * 0.0905, 0.030), (BLOCK_LEN - 0.02, 0.005, 0.006), "aluminio")
     p.box((0, sy * 0.0905, -0.058), (BLOCK_LEN, 0.012, 0.012), "aluminio")             # brida de carter
 for sx in (-1, 1):                                                                    # paredes de extremo
     p.box((sx * (HALF - 0.004), 0, -0.0035), (0.008, 0.152, 0.123), "aluminio")
     p.box((sx * (HALF - 0.004), 0, (0.058 + DECK) / 2), (0.008, BORE + 0.002, DECK - 0.058), "aluminio")
-for x in (-0.043, 0.043):                                                             # tabiques de bancada
+for x in (-S / 2, S / 2):                                                             # tabiques de bancada
     p.box((x, 0, -0.010), (0.012, 0.152, 0.110), "aluminio")
     for sy in (-1, 1):
         p.bolt((x, sy * 0.036, -0.065), -UPZ, r=0.006, h=0.006)
@@ -149,14 +150,14 @@ prof = [(-0.0825, HEAD_TOP), (-0.0825, VT), (0.0825, VT), (0.0825, HEAD_TOP),
 p.prism_x(prof, -HALF + 0.002, HALF - 0.002, "plastico_negro")
 for sx in (-1, 1):
     p.box((sx * (HALF - 0.005), 0, HEAD_TOP + 0.027), (0.006, 0.153, 0.054), "plastico_negro")
-for x in (-0.129, -0.043, 0.043, 0.129):
+for x in (-1.5 * S, -S / 2, S / 2, 1.5 * S):
     p.box((x, 0, VT + 0.002), (0.008, 0.150, 0.005), "plastico_negro")                # nervios
 for sy in (-1, 1):
     p.box((0, sy * 0.060, VT + 0.002), (BLOCK_LEN - 0.03, 0.006, 0.005), "plastico_negro")
     for k in range(5):
         p.bolt((-0.128 + 0.064 * k, sy * 0.074, VT), UPZ, h=0.005)
-p.cyl((-0.043, -0.035, VT), (-0.043, -0.035, VT + 0.010), 0.021, "amarillo", seg=12)  # tapa de llenado
-p.box((-0.043, -0.035, VT + 0.012), (0.034, 0.008, 0.006), "amarillo")
+p.cyl((-S / 2, -0.035, VT), (-S / 2, -0.035, VT + 0.010), 0.021, "amarillo", seg=12)  # tapa de llenado
+p.box((-S / 2, -0.035, VT + 0.012), (0.034, 0.008, 0.006), "amarillo")
 p.build(bevel=0.003)
 
 # --- Tapa de distribucion (placa frontal + marco) ---------------------------------
@@ -274,7 +275,7 @@ for cam_name, tag, ysign, peak, rh in (("Arbol_Admision", "Adm", -1, 470.0, 0.01
     p.xcyl(X_CHAIN - 0.005, X_CHAIN + 0.005, cy, CAM_Z, 0.036, "acero")                  # piñon 2:1
     p.teeth_x(X_CHAIN - 0.005, X_CHAIN + 0.005, cy, CAM_Z, 0.0375, 38, 0.004, 0.003, "acero")
     p.xcyl(X_CHAIN - 0.013, X_CHAIN - 0.005, cy, CAM_Z, 0.030, "aluminio_oscuro")       # variador de fase
-    for x in (-0.129, -0.043, 0.043, 0.129):
+    for x in (-1.5 * S, -S / 2, S / 2, 1.5 * S):
         p.xcyl(x - 0.007, x + 0.007, cy, CAM_Z, 0.0135, "acero_pulido")                  # apoyos
     for i, x in enumerate(CYL_X):
         fire = (-PHASE[i]) % (2 * math.pi)
@@ -346,7 +347,7 @@ p.build(bevel=0.001)
 PLN_Y, PLN_Z = -0.205, DECK + 0.060
 p = Part("Admision", "auxiliar")
 p.xcyl(-0.125, 0.125, PLN_Y, PLN_Z, 0.038, "plastico_negro")
-for x in (-0.129, -0.043, 0.043):
+for x in (-1.5 * S, -S / 2, S / 2):
     p.xcyl(x - 0.003, x + 0.003, PLN_Y, PLN_Z, 0.041, "plastico_negro")                # nervios del plenum
 for x in CYL_X:
     p.tube([(x, PLN_Y + 0.010, PLN_Z + 0.022), (x, -0.165, PLN_Z + 0.060),
@@ -500,5 +501,5 @@ for step in range(N_STEPS + 1):
         obj.keyframe_insert("location", frame=frame)
 scene.frame_set(1)
 # --- Guardar y exportar ----------------------------------------------------------------
-exportar("motor_L3T", {"orden_encendido": ORDER, "cil_x": CYL_X, "plano_junta": DECK, "diametro": BORE,
+exportar(PRM["archivo"], {"orden_encendido": ORDER, "cil_x": CYL_X, "plano_junta": DECK, "diametro": BORE,
                        "carrera": STROKE, "biela": L, "grados_por_clip": 720})

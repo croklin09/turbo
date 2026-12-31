@@ -5,7 +5,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
 // Descripcion y color didactico por pieza (se busca por prefijo del nombre)
 const PIEZAS_MOTOR = [
-  ['Piston', 0xe8b23a, 'Pistón', 'Recibe la presión de la combustión y la transmite a la biela. Diámetro 79 mm, carrera 91.2 mm.'],
+  ['Piston', 0xe8b23a, 'Pistón', 'Recibe la presión de la combustión y la transmite a la biela. Diámetro 87.5 mm, carrera 89.7 mm.'],
   ['Biela', 0x5fba6a, 'Biela', 'Convierte el movimiento alternativo del pistón en giro del cigüeñal.'],
   ['Ciguenal', 0x9fb0c2, 'Cigüeñal, volante y polea', 'Tres muñones calados a 120°. Lleva el volante (lado caja), el piñón de la cadena y la polea de accesorios.'],
   ['Arbol_Admision', 0x3d8bfd, 'Árbol de levas de admisión', 'Gira a la mitad de la velocidad del cigüeñal y abre las 6 válvulas de admisión. Tiene variador de fase.'],
@@ -13,7 +13,7 @@ const PIEZAS_MOTOR = [
   ['Valvula_Adm', 0x3d8bfd, 'Válvula de admisión', 'Deja entrar el aire al cilindro durante la carrera de admisión.'],
   ['Valvula_Esc', 0xf0554a, 'Válvula de escape', 'Deja salir los gases quemados durante la carrera de escape.'],
   ['Resortes', null, 'Resortes y guías de válvula', 'Cierran las válvulas cuando la leva deja de empujar.'],
-  ['Eje_Balanceo', 0xa678e8, 'Eje de balanceo', 'Compensa el cabeceo propio de un motor de 3 cilindros. GM confirma un eje único dentro del bloque; su posición y sentido de giro aquí son representativos.'],
+  ['Eje_Balanceo', 0xa678e8, 'Eje de balanceo', 'Compensa el cabeceo propio de un motor de 3 cilindros. Su existencia, posición y sentido de giro aquí son representativos (sin fuente confirmada).'],
   ['Cadena', 0xf2d13c, 'Cadena de distribución', 'Sincroniza el cigüeñal con los árboles de levas (relación 2:1). Incluye guías y tensor.'],
   ['Captacion_Aceite', 0xc98a3a, 'Captación de aceite', 'Toma el aceite del cárter y lo lleva a la bomba.'],
   ['Bloque', null, 'Bloque', 'Aluminio. Aloja cilindros, cigüeñal y eje de balanceo.'],
@@ -22,10 +22,10 @@ const PIEZAS_MOTOR = [
   ['Tapa_Distribucion', null, 'Tapa de distribución', 'Cubre la cadena en el frente del motor.'],
   ['Carter', null, 'Cárter', 'Depósito de aceite en la parte inferior del motor.'],
   ['Bobinas', 0xf29a3c, 'Bobinas y bujías', 'Una bobina por cilindro; la bujía enciende la mezcla al final de la compresión.'],
-  ['Inyeccion', 0x35c2a1, 'Inyección directa', 'La bomba de alta presión alimenta la rampa y los inyectores, que pulverizan dentro del cilindro.'],
+  ['Inyeccion', 0x35c2a1, 'Inyección directa', 'La bomba de alta presión alimenta la rampa y los inyectores, que pulverizan dentro del cilindro. El motor real suma inyectores en el conducto de admisión (D-4ST), no modelados.'],
   ['Admision', 0x3d8bfd, 'Colector de admisión', 'Reparte el aire comprimido a los tres cilindros. La mariposa regula el caudal.'],
   ['Rotor_Turbo', 0x7fd0ff, 'Rueda compresora', 'Movida por la turbina, comprime el aire de admisión.'],
-  ['Turbo', null, 'Turbocompresor', 'Los gases de escape mueven la turbina (hierro fundido), que acciona el compresor (aluminio).'],
+  ['Turbo', null, 'Turbocompresor', 'Turbo de una sola entrada con rodamientos de bolas, integrado al colector de escape: los gases mueven la turbina, que acciona el compresor.'],
   ['Escape', 0xf0554a, 'Escape y catalizador', 'Conduce los gases desde la turbina al catalizador.'],
   ['Accesorios', null, 'Accesorios', 'Alternador, compresor de A/C, motor de arranque, filtro de aceite, termostato y varilla de nivel.'],
   ['Correa', null, 'Correa de accesorios', 'Transmite el giro del cigüeñal al alternador y al compresor de A/C.'],
@@ -49,8 +49,8 @@ const FASES = [['Expansión', '#f29a3c'], ['Escape', '#f0554a'], ['Admisión', '
 
 const MODELOS = {
   motor: {
-    url: './models/motor_L3T.glb',
-    titulo: 'GM L3T 1.3 Turbo', sub: '3 cilindros en línea · modelo didáctico',
+    url: './models/motor_G16E.glb',
+    titulo: 'Toyota G16E-GTS 1.6 Turbo', sub: '3 cilindros en línea · motor del GR Yaris',
     piezas: PIEZAS_MOTOR,
     matColor: { Turbo: { fundicion: 0xf0554a, aluminio: 0x3d8bfd } },
     leyenda: [[0x3d8bfd, 'Admisión / aire'], [0xf0554a, 'Escape / gases'], [0xe8b23a, 'Pistones'], [0x5fba6a, 'Bielas'],
@@ -61,7 +61,7 @@ const MODELOS = {
     escala: [0.1, '100 mm'],
     vistas: [['Inicio', [-0.8, 0.42, 1]], ['Admisión', [0, 0.25, 1]], ['Escape', [0.15, 0.3, -1]],
       ['Distrib.', [-1, 0.2, 0.25]], ['Volante', [1, 0.2, 0.2]], ['Superior', [0, 1, 0.02]]],
-    specs: '<b>1341 cc</b> · 79.0 × 91.2 mm · 10.0:1<br><b>115 kW (155 hp)</b> · <b>236 Nm</b><br>DOHC 12V · inyección directa · cadena',
+    specs: '<b>1618 cc</b> · 87.5 × 89.7 mm · 10.5:1<br><b>192–200 kW (261–272 CV)</b> · <b>360–370 Nm</b> según mercado<br>DOHC 12V · inyección directa + en conducto · cadena',
   },
   auto: {
     url: './models/gr_yaris_rally.glb',
