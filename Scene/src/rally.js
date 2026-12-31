@@ -166,6 +166,12 @@ sol.shadow.radius = 2.5;
 scene.add(sol, sol.target);
 const dirSol = new THREE.Vector3(35, 60, 22).normalize();
 const cadena = crearCadena(renderer, MOVIL);
+// si la placa de video rechaza algun shader de las pasadas de imagen, se sigue sin ellas
+renderer.debug.onShaderError = (gl, prog, vs, fs) => {
+  console.error('shader', gl.getProgramInfoLog(prog), gl.getShaderInfoLog(vs), gl.getShaderInfoLog(fs));
+  for (const k of [4, 10, 11, 12]) N[k] = 0;
+  setTimeout(aplicar, 0);
+};
 cadena.medida();
 let cielo = null;                                           // 5: se carga aparte; mientras, cielo plano
 

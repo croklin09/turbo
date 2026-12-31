@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "bundle": "esbuild Scene/src/main.js --bundle --minify --format=esm --target=es2020 --outfile=Scene/app.js && esbuild Scene/src/rally.js --bundle --minify --format=esm --target=es2020 --outfile=Scene/rally.js",
+    "bundle": "esbuild Scene/src/main.js --bundle --minify --format=esm --target=es2020 --outfile=Scene/app.js && esbuild Scene/src/rally.js --bundle --minify --format=esm --target=es2020 --outfile=Scene/rally.js && node scripts/version.mjs",
     "modelo": "python Blender/build_engine.py"
   },
   "devDependencies": {

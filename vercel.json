@@ -3,16 +3,5 @@
   "framework": null,
   "buildCommand": "",
   "installCommand": "",
-  "outputDirectory": "Scene",
-  "headers": [
-    {
-      "source": "/(app.js|models/.*)",
-      "headers": [
-        {
-          "key": "Cache-Control",
-          "value": "public, max-age=3600, stale-while-revalidate=86400"
-        }
-      ]
-    }
-  ]
+  "outputDirectory": "Scene"
 }
